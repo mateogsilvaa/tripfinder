@@ -62,7 +62,7 @@
       "nombre": "Ilinden"
     },
     "TIA": {
-      "noche": 32.66,
+      "noche": 32.16,
       "muestras": 6,
       "nombre": "Tirana"
     },
@@ -74,7 +74,7 @@
   },
   "paises": {
     "Albania": {
-      "noche": 32.66,
+      "noche": 32.16,
       "muestras": 6
     },
     "España": {
