@@ -1,25 +1,17 @@
 {
-  "generado": "2026-12-02",
+  "generado": "2026-12-03",
   "rutas": {
     "MAD-AAL": {
       "barridos": 1,
-      "ultima": "2026-12-02"
+      "ultima": "2026-12-03"
     },
     "MAD-AAR": {
       "barridos": 1,
-      "ultima": "2026-12-02"
-    },
-    "MAD-AGP": {
-      "barridos": 1,
-      "ultima": "2026-12-02"
+      "ultima": "2026-12-03"
     },
     "MAD-ARW": {
       "barridos": 2,
       "ultima": "2026-11-30"
-    },
-    "MAD-AXD": {
-      "barridos": 2,
-      "ultima": "2026-11-11"
     },
     "MAD-BBU": {
       "barridos": 2,
@@ -28,6 +20,10 @@
     "MAD-BCM": {
       "barridos": 2,
       "ultima": "2026-11-30"
+    },
+    "MAD-BLL": {
+      "barridos": 1,
+      "ultima": "2026-12-03"
     },
     "MAD-BTS": {
       "barridos": 2,
@@ -63,7 +59,7 @@
     },
     "MAD-FCO": {
       "barridos": 1,
-      "ultima": "2026-12-02"
+      "ultima": "2026-12-03"
     },
     "MAD-GHV": {
       "barridos": 2,
@@ -85,17 +81,21 @@
       "barridos": 2,
       "ultima": "2026-11-18"
     },
+    "MAD-LEI": {
+      "barridos": 1,
+      "ultima": "2026-12-03"
+    },
     "MAD-LEJ": {
       "barridos": 2,
       "ultima": "2026-11-22"
     },
-    "MAD-LGW": {
+    "MAD-LTN": {
       "barridos": 1,
-      "ultima": "2026-12-02"
+      "ultima": "2026-12-03"
     },
-    "MAD-NRT": {
+    "MAD-MXP": {
       "barridos": 1,
-      "ultima": "2026-12-02"
+      "ultima": "2026-12-03"
     },
     "MAD-ODE": {
       "barridos": 2,
@@ -105,9 +105,9 @@
       "barridos": 2,
       "ultima": "2026-11-30"
     },
-    "MAD-OVD": {
+    "MAD-OSL": {
       "barridos": 1,
-      "ultima": "2026-12-02"
+      "ultima": "2026-12-03"
     },
     "MAD-PLQ": {
       "barridos": 2,
@@ -115,7 +115,7 @@
     },
     "MAD-PMI": {
       "barridos": 1,
-      "ultima": "2026-12-02"
+      "ultima": "2026-12-03"
     },
     "MAD-RKE": {
       "barridos": 2,
@@ -140,10 +140,6 @@
     "MAD-TGM": {
       "barridos": 2,
       "ultima": "2026-11-30"
-    },
-    "MAD-TLL": {
-      "barridos": 1,
-      "ultima": "2026-12-02"
     },
     "MAD-URE": {
       "barridos": 2,
