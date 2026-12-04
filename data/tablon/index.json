@@ -3,9 +3,9 @@
     {
       "iata": "MAD",
       "nombre": "Madrid",
-      "count": 1637,
-      "destinos": 78,
-      "generated_at": "2026-12-03"
+      "count": 1623,
+      "destinos": 69,
+      "generated_at": "2026-12-04"
     },
     {
       "iata": "ALC",
@@ -33,7 +33,7 @@
       "nombre": "Gran Canaria",
       "count": 174,
       "destinos": 22,
-      "generated_at": "2026-12-01"
+      "generated_at": "2026-12-04"
     },
     {
       "iata": "AGP",
@@ -47,7 +47,7 @@
       "nombre": "Palma",
       "count": 193,
       "destinos": 21,
-      "generated_at": "2026-12-01"
+      "generated_at": "2026-12-04"
     },
     {
       "iata": "SCQ",
@@ -73,9 +73,9 @@
     {
       "iata": "VLC",
       "nombre": "Valencia",
-      "count": 305,
+      "count": 308,
       "destinos": 28,
-      "generated_at": "2026-11-30"
+      "generated_at": "2026-12-04"
     }
   ]
 }
