@@ -341,6 +341,15 @@
       "best_price": null,
       "owner": "u-e77f874b",
       "owner_name": ""
+    },
+    {
+      "slug": "scq-malta-67-250-20270614-20270630-libre-1p-sexzcfjudzd9pn8kxmagdebo1yi2",
+      "label": "Malta (desde SCQ) · 14 jun → 30 jun · hasta 250 € · 1 pers.",
+      "count": 8,
+      "generated_at": "2026-12-07",
+      "best_price": 197.0,
+      "owner": "sExZcFJudzd9pn8KxMagDeBO1Yi2",
+      "owner_name": "mateo"
     }
   ]
 }
