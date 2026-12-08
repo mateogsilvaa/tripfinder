@@ -3,9 +3,9 @@
     {
       "iata": "MAD",
       "nombre": "Madrid",
-      "count": 1652,
-      "destinos": 79,
-      "generated_at": "2026-12-07"
+      "count": 1640,
+      "destinos": 65,
+      "generated_at": "2026-12-08"
     },
     {
       "iata": "ALC",
@@ -31,9 +31,9 @@
     {
       "iata": "LPA",
       "nombre": "Gran Canaria",
-      "count": 176,
+      "count": 177,
       "destinos": 22,
-      "generated_at": "2026-12-06"
+      "generated_at": "2026-12-08"
     },
     {
       "iata": "AGP",
@@ -47,7 +47,7 @@
       "nombre": "Palma",
       "count": 198,
       "destinos": 21,
-      "generated_at": "2026-12-06"
+      "generated_at": "2026-12-08"
     },
     {
       "iata": "SCQ",
@@ -66,9 +66,9 @@
     {
       "iata": "TFS",
       "nombre": "Tenerife Sur",
-      "count": 228,
+      "count": 237,
       "destinos": 24,
-      "generated_at": "2026-12-06"
+      "generated_at": "2026-12-08"
     },
     {
       "iata": "VLC",
