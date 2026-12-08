@@ -693,7 +693,27 @@
       "date": "2026-12-07"
     },
     "ryanair-MAD-MAN-20270224": {
-      "price": 44.98,
+      "price": 37.98,
+      "date": "2026-12-08"
+    },
+    "ryanair-MAD-PSA-20270212": {
+      "price": 62.6,
+      "date": "2026-12-08"
+    },
+    "ryanair-MAD-RAK-20270111": {
+      "price": 29.98,
+      "date": "2026-12-08"
+    },
+    "ryanair-MAD-BRS-20270125": {
+      "price": 33.98,
+      "date": "2026-12-08"
+    },
+    "ryanair-MAD-PMO-20270111": {
+      "price": 36.98,
+      "date": "2026-12-08"
+    },
+    "ryanair-MAD-BGY-20270402": {
+      "price": 75.98,
       "date": "2026-12-08"
     }
   },
