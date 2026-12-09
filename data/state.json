@@ -723,6 +723,30 @@
     "wizzair-MAD-NAP-20261218": {
       "price": 75.98,
       "date": "2026-12-09"
+    },
+    "ryanair-MAD-MAN-20270305": {
+      "price": 68.98,
+      "date": "2026-12-09"
+    },
+    "ryanair-MAD-RAK-20270212": {
+      "price": 100.38,
+      "date": "2026-12-09"
+    },
+    "ryanair-MAD-RAK-20270220": {
+      "price": 31.98,
+      "date": "2026-12-09"
+    },
+    "ryanair-MAD-MAN-20270118": {
+      "price": 34.98,
+      "date": "2026-12-09"
+    },
+    "ryanair-MAD-BRS-20270216": {
+      "price": 37.98,
+      "date": "2026-12-09"
+    },
+    "ryanair-MAD-BRS-20270313": {
+      "price": 37.98,
+      "date": "2026-12-09"
     }
   },
   "digest": {
