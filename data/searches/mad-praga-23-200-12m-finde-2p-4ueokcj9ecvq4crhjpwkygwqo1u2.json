@@ -1,0 +1,32 @@
+{
+  "slug": "mad-praga-23-200-12m-finde-2p-4ueokcj9ecvq4crhjpwkygwqo1u2",
+  "label": "Praga · findes · 12 meses · hasta 200 € · 2 pers.",
+  "request": {
+    "destination": "Praga",
+    "label": "Praga · findes · 12 meses · hasta 200 € · 2 pers.",
+    "max_price": 200.0,
+    "nights_min": 2,
+    "nights_max": 3,
+    "months": 12,
+    "weekend_only": true,
+    "adults": 2,
+    "origin": "MAD",
+    "depart": "",
+    "return_date": "",
+    "desde": "",
+    "hasta": "",
+    "dias": "",
+    "horas": "",
+    "solo": "",
+    "sin": "",
+    "owner": "4ueOKcj9ecVq4cRHjpwKYGwqo1u2",
+    "owner_name": "Camilo Gonzalez",
+    "slug": "mad-praga-23-200-12m-finde-2p-4ueokcj9ecvq4crhjpwkygwqo1u2"
+  },
+  "generated_at": "2026-12-14",
+  "errors": [],
+  "count": 0,
+  "owner": "4ueOKcj9ecVq4cRHjpwKYGwqo1u2",
+  "owner_name": "Camilo Gonzalez",
+  "offers": []
+}
