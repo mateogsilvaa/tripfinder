@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-14",
+  "generated_at": "2026-12-15",
   "destinos": {
     "ACE": {
       "noche": 62.0,
@@ -10,11 +10,6 @@
       "noche": 19.5,
       "muestras": 3,
       "nombre": "Atenas"
-    },
-    "BGY": {
-      "noche": 72.0,
-      "muestras": 3,
-      "nombre": "Bergamo"
     },
     "BSL": {
       "noche": 209.67,
@@ -83,10 +78,6 @@
     },
     "Grecia": {
       "noche": 19.5,
-      "muestras": 3
-    },
-    "Italia": {
-      "noche": 72.0,
       "muestras": 3
     },
     "Marruecos": {
