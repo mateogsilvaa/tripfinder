@@ -1,0 +1,32 @@
+{
+  "slug": "mad-londres-23-150-20270412-20270415-libre-2p-a3d8rl4yhjut8vcq9df6oebolgn2",
+  "label": "Londres · 12 abr → 15 abr · hasta 150 € · 2 pers.",
+  "request": {
+    "destination": "Londres",
+    "label": "Londres · 12 abr → 15 abr · hasta 150 € · 2 pers.",
+    "max_price": 150.0,
+    "nights_min": 2,
+    "nights_max": 3,
+    "months": 12,
+    "weekend_only": false,
+    "adults": 2,
+    "origin": "MAD",
+    "depart": "",
+    "return_date": "",
+    "desde": "2027-04-12",
+    "hasta": "2027-04-15",
+    "dias": "",
+    "horas": "",
+    "solo": "",
+    "sin": "",
+    "owner": "A3d8rL4YhJUT8Vcq9df6OeboLGn2",
+    "owner_name": "Nuria Montes",
+    "slug": "mad-londres-23-150-20270412-20270415-libre-2p-a3d8rl4yhjut8vcq9df6oebolgn2"
+  },
+  "generated_at": "2026-12-15",
+  "errors": [],
+  "count": 0,
+  "owner": "A3d8rL4YhJUT8Vcq9df6OeboLGn2",
+  "owner_name": "Nuria Montes",
+  "offers": []
+}
