@@ -517,8 +517,8 @@
       "date": "2026-11-16"
     },
     "ryanair-MAD-LIS-20270129": {
-      "price": 78.82,
-      "date": "2026-11-16"
+      "price": 66.88,
+      "date": "2026-12-16"
     },
     "ryanair-MAD-PSA-20270309": {
       "price": 43.98,
@@ -725,8 +725,8 @@
       "date": "2026-12-09"
     },
     "ryanair-MAD-MAN-20270305": {
-      "price": 68.98,
-      "date": "2026-12-09"
+      "price": 57.98,
+      "date": "2026-12-16"
     },
     "ryanair-MAD-RAK-20270212": {
       "price": 100.38,
@@ -814,6 +814,22 @@
     },
     "ryanair-MAD-CTA-20270220": {
       "price": 47.14,
+      "date": "2026-12-16"
+    },
+    "ryanair-MAD-MAN-20270223": {
+      "price": 30.98,
+      "date": "2026-12-16"
+    },
+    "wizzair-MAD-VCE-20270328": {
+      "price": 39.98,
+      "date": "2026-12-16"
+    },
+    "ryanair-MAD-SOF-20270312": {
+      "price": 81.98,
+      "date": "2026-12-16"
+    },
+    "ryanair-MAD-LIS-20270402": {
+      "price": 77.98,
       "date": "2026-12-16"
     }
   },
