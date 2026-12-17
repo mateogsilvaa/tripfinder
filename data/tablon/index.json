@@ -3,8 +3,8 @@
     {
       "iata": "MAD",
       "nombre": "Madrid",
-      "count": 1679,
-      "destinos": 59,
+      "count": 1680,
+      "destinos": 62,
       "generated_at": "2026-12-17"
     },
     {
@@ -31,9 +31,9 @@
     {
       "iata": "LPA",
       "nombre": "Gran Canaria",
-      "count": 183,
+      "count": 182,
       "destinos": 22,
-      "generated_at": "2026-12-16"
+      "generated_at": "2026-12-17"
     },
     {
       "iata": "AGP",
@@ -47,14 +47,14 @@
       "nombre": "Palma",
       "count": 204,
       "destinos": 21,
-      "generated_at": "2026-12-16"
+      "generated_at": "2026-12-17"
     },
     {
       "iata": "SCQ",
       "nombre": "Santiago",
-      "count": 187,
+      "count": 188,
       "destinos": 18,
-      "generated_at": "2026-12-16"
+      "generated_at": "2026-12-17"
     },
     {
       "iata": "SVQ",
