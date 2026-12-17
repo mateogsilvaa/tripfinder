@@ -3,16 +3,16 @@
     {
       "iata": "MAD",
       "nombre": "Madrid",
-      "count": 1682,
-      "destinos": 59,
-      "generated_at": "2026-12-16"
+      "count": 1675,
+      "destinos": 60,
+      "generated_at": "2026-12-17"
     },
     {
       "iata": "ALC",
       "nombre": "Alicante",
-      "count": 355,
+      "count": 361,
       "destinos": 29,
-      "generated_at": "2026-12-15"
+      "generated_at": "2026-12-17"
     },
     {
       "iata": "BCN",
@@ -38,9 +38,9 @@
     {
       "iata": "AGP",
       "nombre": "Málaga",
-      "count": 364,
+      "count": 363,
       "destinos": 30,
-      "generated_at": "2026-12-15"
+      "generated_at": "2026-12-17"
     },
     {
       "iata": "PMI",
@@ -59,9 +59,9 @@
     {
       "iata": "SVQ",
       "nombre": "Sevilla",
-      "count": 320,
+      "count": 314,
       "destinos": 28,
-      "generated_at": "2026-12-13"
+      "generated_at": "2026-12-17"
     },
     {
       "iata": "TFS",

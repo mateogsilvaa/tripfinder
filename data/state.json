@@ -831,6 +831,14 @@
     "ryanair-MAD-LIS-20270402": {
       "price": 77.98,
       "date": "2026-12-16"
+    },
+    "ryanair-MAD-RAK-20270208": {
+      "price": 29.98,
+      "date": "2026-12-16"
+    },
+    "ryanair-MAD-MAN-20270213": {
+      "price": 38.98,
+      "date": "2026-12-16"
     }
   },
   "digest": {
