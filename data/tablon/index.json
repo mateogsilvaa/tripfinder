@@ -3,8 +3,8 @@
     {
       "iata": "MAD",
       "nombre": "Madrid",
-      "count": 1685,
-      "destinos": 59,
+      "count": 1686,
+      "destinos": 62,
       "generated_at": "2026-12-18"
     },
     {
@@ -17,23 +17,23 @@
     {
       "iata": "BCN",
       "nombre": "Barcelona",
-      "count": 427,
-      "destinos": 28,
-      "generated_at": "2026-12-17"
+      "count": 418,
+      "destinos": 27,
+      "generated_at": "2026-12-18"
     },
     {
       "iata": "BIO",
       "nombre": "Bilbao",
-      "count": 179,
-      "destinos": 16,
-      "generated_at": "2026-12-17"
+      "count": 185,
+      "destinos": 17,
+      "generated_at": "2026-12-18"
     },
     {
       "iata": "LPA",
       "nombre": "Gran Canaria",
-      "count": 182,
+      "count": 183,
       "destinos": 22,
-      "generated_at": "2026-12-17"
+      "generated_at": "2026-12-18"
     },
     {
       "iata": "AGP",
