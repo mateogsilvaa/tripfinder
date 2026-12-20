@@ -3,16 +3,16 @@
     {
       "iata": "MAD",
       "nombre": "Madrid",
-      "count": 1688,
+      "count": 1683,
       "destinos": 59,
       "generated_at": "2026-12-20"
     },
     {
       "iata": "ALC",
       "nombre": "Alicante",
-      "count": 359,
+      "count": 360,
       "destinos": 29,
-      "generated_at": "2026-12-19"
+      "generated_at": "2026-12-20"
     },
     {
       "iata": "BCN",
@@ -38,9 +38,9 @@
     {
       "iata": "AGP",
       "nombre": "Málaga",
-      "count": 361,
+      "count": 356,
       "destinos": 30,
-      "generated_at": "2026-12-19"
+      "generated_at": "2026-12-20"
     },
     {
       "iata": "PMI",
@@ -73,9 +73,9 @@
     {
       "iata": "VLC",
       "nombre": "Valencia",
-      "count": 342,
+      "count": 340,
       "destinos": 27,
-      "generated_at": "2026-12-18"
+      "generated_at": "2026-12-20"
     }
   ]
 }
