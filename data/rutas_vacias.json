@@ -1,5 +1,5 @@
 {
-  "generado": "2026-12-19",
+  "generado": "2026-12-20",
   "rutas": {
     "MAD-AAL": {
       "barridos": 2,
@@ -154,8 +154,8 @@
       "ultima": "2026-12-15"
     },
     "MAD-LIS": {
-      "barridos": 1,
-      "ultima": "2026-12-19"
+      "barridos": 2,
+      "ultima": "2026-12-20"
     },
     "MAD-LTN": {
       "barridos": 2,
@@ -202,8 +202,8 @@
       "ultima": "2026-12-16"
     },
     "MAD-OTP": {
-      "barridos": 1,
-      "ultima": "2026-12-19"
+      "barridos": 2,
+      "ultima": "2026-12-20"
     },
     "MAD-OVD": {
       "barridos": 2,
@@ -218,8 +218,8 @@
       "ultima": "2026-12-19"
     },
     "MAD-PSA": {
-      "barridos": 1,
-      "ultima": "2026-12-19"
+      "barridos": 2,
+      "ultima": "2026-12-20"
     },
     "MAD-RKE": {
       "barridos": 2,
@@ -234,8 +234,8 @@
       "ultima": "2026-12-17"
     },
     "MAD-SOF": {
-      "barridos": 1,
-      "ultima": "2026-12-19"
+      "barridos": 2,
+      "ultima": "2026-12-20"
     },
     "MAD-STR": {
       "barridos": 2,
@@ -258,8 +258,8 @@
       "ultima": "2026-11-30"
     },
     "MAD-TIA": {
-      "barridos": 1,
-      "ultima": "2026-12-19"
+      "barridos": 2,
+      "ultima": "2026-12-20"
     },
     "MAD-TLL": {
       "barridos": 2,
@@ -282,8 +282,8 @@
       "ultima": "2026-12-19"
     },
     "MAD-WAW": {
-      "barridos": 1,
-      "ultima": "2026-12-19"
+      "barridos": 2,
+      "ultima": "2026-12-20"
     },
     "MAD-XRY": {
       "barridos": 2,
