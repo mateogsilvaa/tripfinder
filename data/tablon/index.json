@@ -3,9 +3,9 @@
     {
       "iata": "MAD",
       "nombre": "Madrid",
-      "count": 1683,
+      "count": 1727,
       "destinos": 59,
-      "generated_at": "2026-12-20"
+      "generated_at": "2026-12-21"
     },
     {
       "iata": "ALC",
@@ -47,21 +47,21 @@
       "nombre": "Palma",
       "count": 207,
       "destinos": 21,
-      "generated_at": "2026-12-19"
+      "generated_at": "2026-12-21"
     },
     {
       "iata": "SCQ",
       "nombre": "Santiago",
-      "count": 187,
+      "count": 186,
       "destinos": 18,
-      "generated_at": "2026-12-19"
+      "generated_at": "2026-12-21"
     },
     {
       "iata": "SVQ",
       "nombre": "Sevilla",
-      "count": 317,
+      "count": 314,
       "destinos": 28,
-      "generated_at": "2026-12-19"
+      "generated_at": "2026-12-21"
     },
     {
       "iata": "TFS",
