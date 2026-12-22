@@ -22,7 +22,7 @@
       "ultima": "2026-12-16"
     },
     "MAD-ARW": {
-      "barridos": 1,
+      "barridos": 2,
       "ultima": "2026-12-22"
     },
     "MAD-BBU": {
@@ -30,7 +30,7 @@
       "ultima": "2026-12-17"
     },
     "MAD-BCM": {
-      "barridos": 1,
+      "barridos": 2,
       "ultima": "2026-12-22"
     },
     "MAD-BER": {
@@ -66,7 +66,7 @@
       "ultima": "2026-12-16"
     },
     "MAD-CND": {
-      "barridos": 1,
+      "barridos": 2,
       "ultima": "2026-12-22"
     },
     "MAD-CPH": {
@@ -74,7 +74,7 @@
       "ultima": "2026-12-17"
     },
     "MAD-CRA": {
-      "barridos": 1,
+      "barridos": 2,
       "ultima": "2026-12-22"
     },
     "MAD-DUS": {
@@ -102,6 +102,10 @@
       "ultima": "2026-12-19"
     },
     "MAD-GHV": {
+      "barridos": 2,
+      "ultima": "2026-12-22"
+    },
+    "MAD-HAJ": {
       "barridos": 1,
       "ultima": "2026-12-22"
     },
@@ -186,7 +190,7 @@
       "ultima": "2026-12-17"
     },
     "MAD-OMR": {
-      "barridos": 1,
+      "barridos": 2,
       "ultima": "2026-12-22"
     },
     "MAD-OPO": {
@@ -194,7 +198,7 @@
       "ultima": "2026-12-19"
     },
     "MAD-OSL": {
-      "barridos": 1,
+      "barridos": 2,
       "ultima": "2026-12-22"
     },
     "MAD-OTP": {
@@ -214,7 +218,7 @@
       "ultima": "2026-12-19"
     },
     "MAD-PSA": {
-      "barridos": 1,
+      "barridos": 2,
       "ultima": "2026-12-22"
     },
     "MAD-RKE": {
@@ -230,7 +234,7 @@
       "ultima": "2026-12-17"
     },
     "MAD-SOF": {
-      "barridos": 1,
+      "barridos": 2,
       "ultima": "2026-12-22"
     },
     "MAD-STR": {
@@ -238,7 +242,7 @@
       "ultima": "2026-12-19"
     },
     "MAD-SUJ": {
-      "barridos": 1,
+      "barridos": 2,
       "ultima": "2026-12-22"
     },
     "MAD-SVQ": {
@@ -250,7 +254,7 @@
       "ultima": "2026-12-11"
     },
     "MAD-TGM": {
-      "barridos": 1,
+      "barridos": 2,
       "ultima": "2026-12-22"
     },
     "MAD-TIA": {
@@ -268,10 +272,6 @@
     "MAD-VCE": {
       "barridos": 2,
       "ultima": "2026-12-16"
-    },
-    "MAD-VIE": {
-      "barridos": 2,
-      "ultima": "2026-12-17"
     },
     "MAD-VNO": {
       "barridos": 2,
