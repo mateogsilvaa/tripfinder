@@ -1,0 +1,32 @@
+{
+  "slug": "mad-todos-23-h61212161621216-800-20270325-20270328-2p-st9c2mabugztulmboo6j38me8tl2",
+  "label": "Donde sea · 25 mar → 28 mar · hasta 800 € · 2 pers. · sale por la mañana · llega a mediodía · vuelve por la tarde · llega a casa por la noche",
+  "request": {
+    "destination": "",
+    "label": "Donde sea · 25 mar → 28 mar · hasta 800 € · 2 pers. · sale por la mañana · llega a mediodía · vuelve por la tarde · llega a casa por la noche",
+    "max_price": 800.0,
+    "nights_min": 2,
+    "nights_max": 3,
+    "months": 12,
+    "weekend_only": false,
+    "adults": 2,
+    "origin": "MAD",
+    "depart": "2027-03-25",
+    "return_date": "2027-03-28",
+    "desde": "",
+    "hasta": "",
+    "dias": "",
+    "horas": "6-12,12-16,16-21,21-6",
+    "solo": "",
+    "sin": "",
+    "owner": "St9c2MABugZTulMBOO6J38Me8Tl2",
+    "owner_name": "Sergio Iglesias Camacho",
+    "slug": "mad-todos-23-h61212161621216-800-20270325-20270328-2p-st9c2mabugztulmboo6j38me8tl2"
+  },
+  "generated_at": "2026-12-22",
+  "errors": [],
+  "count": 0,
+  "owner": "St9c2MABugZTulMBOO6J38Me8Tl2",
+  "owner_name": "Sergio Iglesias Camacho",
+  "offers": []
+}
