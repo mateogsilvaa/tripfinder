@@ -1,5 +1,5 @@
 {
-  "generado": "2026-12-20",
+  "generado": "2026-12-22",
   "rutas": {
     "MAD-AAL": {
       "barridos": 2,
@@ -22,16 +22,16 @@
       "ultima": "2026-12-16"
     },
     "MAD-ARW": {
-      "barridos": 2,
-      "ultima": "2026-11-30"
+      "barridos": 1,
+      "ultima": "2026-12-22"
     },
     "MAD-BBU": {
       "barridos": 2,
       "ultima": "2026-12-17"
     },
     "MAD-BCM": {
-      "barridos": 2,
-      "ultima": "2026-11-30"
+      "barridos": 1,
+      "ultima": "2026-12-22"
     },
     "MAD-BER": {
       "barridos": 2,
@@ -66,16 +66,16 @@
       "ultima": "2026-12-16"
     },
     "MAD-CND": {
-      "barridos": 2,
-      "ultima": "2026-11-30"
+      "barridos": 1,
+      "ultima": "2026-12-22"
     },
     "MAD-CPH": {
       "barridos": 2,
       "ultima": "2026-12-17"
     },
     "MAD-CRA": {
-      "barridos": 2,
-      "ultima": "2026-11-30"
+      "barridos": 1,
+      "ultima": "2026-12-22"
     },
     "MAD-DUS": {
       "barridos": 2,
@@ -102,12 +102,8 @@
       "ultima": "2026-12-19"
     },
     "MAD-GHV": {
-      "barridos": 2,
-      "ultima": "2026-11-30"
-    },
-    "MAD-HAJ": {
-      "barridos": 2,
-      "ultima": "2026-12-19"
+      "barridos": 1,
+      "ultima": "2026-12-22"
     },
     "MAD-HAM": {
       "barridos": 2,
@@ -190,16 +186,16 @@
       "ultima": "2026-12-17"
     },
     "MAD-OMR": {
-      "barridos": 2,
-      "ultima": "2026-11-30"
+      "barridos": 1,
+      "ultima": "2026-12-22"
     },
     "MAD-OPO": {
       "barridos": 2,
       "ultima": "2026-12-19"
     },
     "MAD-OSL": {
-      "barridos": 2,
-      "ultima": "2026-12-16"
+      "barridos": 1,
+      "ultima": "2026-12-22"
     },
     "MAD-OTP": {
       "barridos": 2,
@@ -218,8 +214,8 @@
       "ultima": "2026-12-19"
     },
     "MAD-PSA": {
-      "barridos": 2,
-      "ultima": "2026-12-20"
+      "barridos": 1,
+      "ultima": "2026-12-22"
     },
     "MAD-RKE": {
       "barridos": 2,
@@ -234,16 +230,16 @@
       "ultima": "2026-12-17"
     },
     "MAD-SOF": {
-      "barridos": 2,
-      "ultima": "2026-12-20"
+      "barridos": 1,
+      "ultima": "2026-12-22"
     },
     "MAD-STR": {
       "barridos": 2,
       "ultima": "2026-12-19"
     },
     "MAD-SUJ": {
-      "barridos": 2,
-      "ultima": "2026-11-30"
+      "barridos": 1,
+      "ultima": "2026-12-22"
     },
     "MAD-SVQ": {
       "barridos": 2,
@@ -254,8 +250,8 @@
       "ultima": "2026-12-11"
     },
     "MAD-TGM": {
-      "barridos": 2,
-      "ultima": "2026-11-30"
+      "barridos": 1,
+      "ultima": "2026-12-22"
     },
     "MAD-TIA": {
       "barridos": 2,
