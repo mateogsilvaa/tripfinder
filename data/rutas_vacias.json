@@ -1,5 +1,5 @@
 {
-  "generado": "2026-12-23",
+  "generado": "2026-12-24",
   "rutas": {
     "MAD-AAL": {
       "barridos": 2,
@@ -18,8 +18,8 @@
       "ultima": "2026-12-16"
     },
     "MAD-ARN": {
-      "barridos": 1,
-      "ultima": "2026-12-23"
+      "barridos": 2,
+      "ultima": "2026-12-24"
     },
     "MAD-ARW": {
       "barridos": 2,
@@ -33,9 +33,13 @@
       "barridos": 2,
       "ultima": "2026-12-22"
     },
-    "MAD-BGY": {
+    "MAD-BER": {
       "barridos": 1,
-      "ultima": "2026-12-23"
+      "ultima": "2026-12-24"
+    },
+    "MAD-BGY": {
+      "barridos": 2,
+      "ultima": "2026-12-24"
     },
     "MAD-BLL": {
       "barridos": 2,
@@ -117,6 +121,10 @@
       "barridos": 2,
       "ultima": "2026-12-12"
     },
+    "MAD-IAS": {
+      "barridos": 1,
+      "ultima": "2026-12-24"
+    },
     "MAD-KDL": {
       "barridos": 2,
       "ultima": "2026-12-11"
@@ -124,6 +132,10 @@
     "MAD-KEF": {
       "barridos": 2,
       "ultima": "2026-12-19"
+    },
+    "MAD-KRK": {
+      "barridos": 1,
+      "ultima": "2026-12-24"
     },
     "MAD-KRP": {
       "barridos": 2,
@@ -185,6 +197,10 @@
       "barridos": 2,
       "ultima": "2026-12-22"
     },
+    "MAD-OTP": {
+      "barridos": 1,
+      "ultima": "2026-12-24"
+    },
     "MAD-OVD": {
       "barridos": 2,
       "ultima": "2026-12-16"
@@ -192,6 +208,10 @@
     "MAD-PLQ": {
       "barridos": 2,
       "ultima": "2026-12-11"
+    },
+    "MAD-PMI": {
+      "barridos": 1,
+      "ultima": "2026-12-24"
     },
     "MAD-PSA": {
       "barridos": 2,
@@ -209,6 +229,10 @@
       "barridos": 2,
       "ultima": "2026-12-17"
     },
+    "MAD-SOF": {
+      "barridos": 1,
+      "ultima": "2026-12-24"
+    },
     "MAD-STR": {
       "barridos": 2,
       "ultima": "2026-12-19"
@@ -217,6 +241,10 @@
       "barridos": 2,
       "ultima": "2026-12-22"
     },
+    "MAD-SVQ": {
+      "barridos": 1,
+      "ultima": "2026-12-24"
+    },
     "MAD-TAY": {
       "barridos": 2,
       "ultima": "2026-12-11"
@@ -224,6 +252,10 @@
     "MAD-TGM": {
       "barridos": 2,
       "ultima": "2026-12-22"
+    },
+    "MAD-TIA": {
+      "barridos": 1,
+      "ultima": "2026-12-24"
     },
     "MAD-TLL": {
       "barridos": 2,
