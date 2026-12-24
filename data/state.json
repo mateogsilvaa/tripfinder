@@ -915,6 +915,14 @@
     "ryanair-MAD-PSA-20270209": {
       "price": 39.98,
       "date": "2026-12-24"
+    },
+    "ryanair-MAD-BRS-20270227": {
+      "price": 36.98,
+      "date": "2026-12-24"
+    },
+    "ryanair-MAD-SOF-20270305": {
+      "price": 81.9,
+      "date": "2026-12-24"
     }
   },
   "digest": {
