@@ -53,6 +53,10 @@
       "barridos": 2,
       "ultima": "2026-12-16"
     },
+    "MAD-BVA": {
+      "barridos": 1,
+      "ultima": "2026-12-25"
+    },
     "MAD-CGN": {
       "barridos": 2,
       "ultima": "2026-12-19"
@@ -85,10 +89,6 @@
       "barridos": 2,
       "ultima": "2026-12-17"
     },
-    "MAD-EDI": {
-      "barridos": 2,
-      "ultima": "2026-12-16"
-    },
     "MAD-EPU": {
       "barridos": 2,
       "ultima": "2026-12-11"
@@ -102,10 +102,6 @@
       "ultima": "2026-12-19"
     },
     "MAD-GHV": {
-      "barridos": 2,
-      "ultima": "2026-12-22"
-    },
-    "MAD-HAJ": {
       "barridos": 2,
       "ultima": "2026-12-22"
     },
@@ -198,8 +194,8 @@
       "ultima": "2026-12-24"
     },
     "MAD-OVD": {
-      "barridos": 2,
-      "ultima": "2026-12-16"
+      "barridos": 1,
+      "ultima": "2026-12-25"
     },
     "MAD-PLQ": {
       "barridos": 2,
@@ -262,16 +258,12 @@
       "ultima": "2026-12-11"
     },
     "MAD-VCE": {
-      "barridos": 2,
-      "ultima": "2026-12-16"
+      "barridos": 1,
+      "ultima": "2026-12-25"
     },
     "MAD-VIE": {
       "barridos": 2,
       "ultima": "2026-12-23"
-    },
-    "MAD-VNO": {
-      "barridos": 2,
-      "ultima": "2026-12-19"
     },
     "MAD-WAW": {
       "barridos": 2,
