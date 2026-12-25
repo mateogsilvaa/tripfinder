@@ -1,5 +1,5 @@
 {
-  "generado": "2026-12-24",
+  "generado": "2026-12-25",
   "rutas": {
     "MAD-AAL": {
       "barridos": 2,
@@ -52,10 +52,6 @@
     "MAD-BUD": {
       "barridos": 2,
       "ultima": "2026-12-16"
-    },
-    "MAD-BVA": {
-      "barridos": 2,
-      "ultima": "2026-12-18"
     },
     "MAD-CGN": {
       "barridos": 2,
