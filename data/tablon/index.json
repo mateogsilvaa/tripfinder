@@ -3,9 +3,9 @@
     {
       "iata": "MAD",
       "nombre": "Madrid",
-      "count": 1713,
+      "count": 1720,
       "destinos": 59,
-      "generated_at": "2026-12-25"
+      "generated_at": "2026-12-26"
     },
     {
       "iata": "ALC",
@@ -45,16 +45,16 @@
     {
       "iata": "PMI",
       "nombre": "Palma",
-      "count": 206,
+      "count": 222,
       "destinos": 21,
-      "generated_at": "2026-12-24"
+      "generated_at": "2026-12-26"
     },
     {
       "iata": "SCQ",
       "nombre": "Santiago",
-      "count": 183,
+      "count": 179,
       "destinos": 18,
-      "generated_at": "2026-12-24"
+      "generated_at": "2026-12-26"
     },
     {
       "iata": "SVQ",
@@ -66,9 +66,9 @@
     {
       "iata": "TFS",
       "nombre": "Tenerife Sur",
-      "count": 225,
+      "count": 232,
       "destinos": 24,
-      "generated_at": "2026-12-24"
+      "generated_at": "2026-12-26"
     },
     {
       "iata": "VLC",

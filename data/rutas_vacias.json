@@ -1,5 +1,5 @@
 {
-  "generado": "2026-12-25",
+  "generado": "2026-12-26",
   "rutas": {
     "MAD-AAL": {
       "barridos": 2,
@@ -54,8 +54,8 @@
       "ultima": "2026-12-16"
     },
     "MAD-BVA": {
-      "barridos": 1,
-      "ultima": "2026-12-25"
+      "barridos": 2,
+      "ultima": "2026-12-26"
     },
     "MAD-CGN": {
       "barridos": 2,
@@ -104,6 +104,10 @@
     "MAD-GHV": {
       "barridos": 2,
       "ultima": "2026-12-22"
+    },
+    "MAD-HAJ": {
+      "barridos": 1,
+      "ultima": "2026-12-26"
     },
     "MAD-HAM": {
       "barridos": 2,
@@ -194,8 +198,8 @@
       "ultima": "2026-12-24"
     },
     "MAD-OVD": {
-      "barridos": 1,
-      "ultima": "2026-12-25"
+      "barridos": 2,
+      "ultima": "2026-12-26"
     },
     "MAD-PLQ": {
       "barridos": 2,
@@ -258,12 +262,16 @@
       "ultima": "2026-12-11"
     },
     "MAD-VCE": {
-      "barridos": 1,
-      "ultima": "2026-12-25"
+      "barridos": 2,
+      "ultima": "2026-12-26"
     },
     "MAD-VIE": {
       "barridos": 2,
       "ultima": "2026-12-23"
+    },
+    "MAD-VNO": {
+      "barridos": 1,
+      "ultima": "2026-12-26"
     },
     "MAD-WAW": {
       "barridos": 2,
