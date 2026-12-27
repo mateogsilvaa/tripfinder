@@ -142,8 +142,10 @@ export async function init() {
 
   if (payload.errors?.length) {
     const box = $("#errors");
-    box.hidden = false;
-    box.querySelector("ul").innerHTML = payload.errors.map((e) => `<li>${esc(e)}</li>`).join("");
+    if (box) {
+      box.hidden = false;
+      box.querySelector("ul").innerHTML = payload.errors.map((e) => `<li>${esc(e)}</li>`).join("");
+    }
   }
   if (!OFFERS.length || !existe("#offers")) return;
 

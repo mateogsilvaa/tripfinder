@@ -52,6 +52,26 @@ test.describe("la hoja del día", () => {
     await page.goto("/index.html");
     await expect(page.locator("#cargando")).toContainText(/no se han podido leer/i);
   });
+
+  for (const ruta of ["index", "buscar", "seguimientos"]) {
+    test(`un aviso del barrido no interrumpe ${ruta}`, async ({ page }) => {
+      const fallos = [];
+      const aviso = "Google Flights ha devuelto menos tarifas de lo habitual.";
+      page.on("pageerror", (e) => fallos.push(e.message));
+      await page.route("**/offers.json*", (r) => r.fulfill({ json: { ...OFERTAS, errors: [aviso] } }));
+      await page.goto(`/${ruta}.html`);
+      await expect(page.locator("#frescura")).not.toHaveText("—");
+      if (ruta === "index") {
+        await expect(page.locator("#errors")).toBeVisible();
+        await expect(page.locator("#errors li")).toHaveText(aviso);
+        await expect(page.locator("#hero .ticket")).toBeVisible();
+      } else {
+        const origen = ruta === "buscar" ? "#fOrigen" : "#wOrigen";
+        await expect(page.locator(`${origen} option`).first()).toBeAttached();
+      }
+      expect(fallos).toEqual([]);
+    });
+  }
 });
 
 test.describe("las cuentas", () => {
