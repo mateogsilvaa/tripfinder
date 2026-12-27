@@ -52,7 +52,7 @@ import { cargarWatches } from "./seguimientos.js";
 import { desde } from "./alojamiento.js";
 import { montarSemana } from "./semana.js";
 import { montarHoras, textoHoras } from "./horas.js";
-import { calcularPuentes, festivos, puenteEnTramo } from "./puentes.js";
+import { llenarPuentes, puenteEnTramo } from "./puentes.js";
 import { alias, buscadorHTML, enriquecer, wireBuscador, wireRenombrar } from "./guardadas.js";
 import { CON_MES, DIAS_CORTOS, FLEXIBLES, llenarMeses, llenarOrigenes, mesEnTramo } from "./opciones.js";
 
@@ -166,24 +166,6 @@ const HINTS = {
    que quedan de aquí a un año, y se ofrecen con sus fechas y cuántos días son. */
 let PUENTES = [];
 let PIDIENDO = null;
-function llenarPuentes() {
-  if (!existe("#fPuente")) return Promise.resolve();
-  if (PIDIENDO) return PIDIENDO;
-  PIDIENDO = festivos().then((lista) => {
-    PUENTES = calcularPuentes(lista);
-    const fmt = (d) => fmtDate(d, true);
-    $("#fPuente").innerHTML = PUENTES.length
-      ? PUENTES.map(
-          (p, i) =>
-            `<option value="${i}">${esc(p.nombres.join(" + "))} · ${fmt(p.desde)} → ${fmt(p.hasta)} · ${p.dias} días${
-              p.hacePuente ? " (cogiendo 1)" : ""
-            }</option>`
-        ).join("")
-      : '<option value="">No quedan puentes este año</option>';
-    pintarSugeridas();
-  });
-  return PIDIENDO;
-}
 
 /* BÚSQUEDAS SUGERIDAS. Un clic rellena el formulario y lo lanza: para quien
    entra sin saber qué buscar, que es casi siempre. */
@@ -242,7 +224,10 @@ function syncFinder() {
   $("#departWrap").hidden = cuando !== "exact" && cuando !== "tramo";
   if (existe("#puenteWrap")) {
     $("#puenteWrap").hidden = cuando !== "puente";
-    llenarPuentes();
+    PIDIENDO ??= llenarPuentes($("#fPuente")).then((lista) => {
+      PUENTES = lista;
+      pintarSugeridas();
+    });
   }
   if (existe("#departRot")) {
     $("#departRot").textContent = cuando === "tramo" ? "Entre" : "Fechas";

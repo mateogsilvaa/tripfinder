@@ -41,6 +41,7 @@
   "KUN": ["ciudad", "naturaleza"],
   "KUT": ["naturaleza", "gastronomia"],
   "LCA": ["playa", "naturaleza"],
+  "LEI": ["playa", "naturaleza"],
   "LIS": ["ciudad", "gastronomia"],
   "LPA": ["playa", "naturaleza"],
   "LPL": ["ciudad", "noche"],
@@ -111,6 +112,7 @@
   "TBS": ["ciudad", "gastronomia"],
   "VLC": ["playa", "gastronomia"],
   "ZRH": ["ciudad", "naturaleza"],
+  "XRY": ["ciudad", "gastronomia"],
 
   "AKL": ["naturaleza", "ciudad"],
   "BKK": ["ciudad", "gastronomia"],

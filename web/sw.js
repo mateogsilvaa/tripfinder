@@ -84,6 +84,8 @@ const PIEZAS = [
   "./js/admin-ilustraciones.js",
   "./js/alojamiento.js",
   "./js/busqueda.js",
+  "./js/guardadas.js",
+  "./js/puentes.js",
   "./js/destinos.js",
   "./js/seguimientos.js",
   "./js/semana.js",

@@ -29,6 +29,7 @@ import { boardRow, wireRows } from "./ofertas.js";
 import { esperarCambios } from "./busqueda.js";
 import { CON_MES, DIAS_CORTOS, FLEXIBLES, llenarMeses, llenarOrigenes, mesEnTramo } from "./opciones.js";
 import { montarSemana } from "./semana.js";
+import { llenarPuentes, puenteEnTramo } from "./puentes.js";
 import { montarHoras, textoHoras } from "./horas.js";
 import { abrirDestinos } from "./destinos.js";
 import { CAMPOS_SEGUIR, ampliar, recogerAmpliado } from "./ampliar.js";
@@ -43,7 +44,7 @@ on("#wDestBtn", "click", () => abrirDestinos("wDest"));
 
 /* SEGUIR TIENE LAS MISMAS PREGUNTAS QUE BUSCAR. Antes eran tres —un finde, una
    fecha o cualquiera— y desde Madrid: quien buscaba «los findes de marzo desde
-   Valencia» no lo podía dejar apuntado. Ahora son las mismas siete de buscar,
+   Valencia» no lo podía dejar apuntado. Ahora son las mismas que en buscar,
    con el mismo origen, y viajan igual (`viaje.desde/hasta/dias/origin`). */
 const HINTS_W = {
   "any|weekend": "Cualquier destino, cualquier finde: avisa cuando algo baje del tope.",
@@ -51,6 +52,7 @@ const HINTS_W = {
   "any|mes-finde": "Los findes de ese mes, donde sea.",
   "any|dias": "Esos dos días, cualquier semana, donde sea.",
   "any|tramo": "Dentro de ese tramo, donde sea.",
+  "any|puente": "Durante ese puente, donde sea.",
   "any|exact": "Cualquier destino, para esas fechas exactas.",
   "any|anytime": "Cualquier destino y cualquier fecha del horizonte.",
   "one|weekend": "Ese destino, el finde que sea.",
@@ -58,10 +60,12 @@ const HINTS_W = {
   "one|mes-finde": "Ese destino, los findes de ese mes.",
   "one|dias": "Ese destino, saliendo y volviendo esos días, la semana que baje.",
   "one|tramo": "Ese destino, dentro del tramo que has marcado.",
+  "one|puente": "Ese destino, durante el puente que elijas.",
   "one|exact": "Ese destino, para esas fechas exactas.",
   "one|anytime": "Ese destino, cualquier día.",
 };
 
+let puentesSeguimiento;
 function syncWatch() {
   if (!existe("#watchForm")) return;
   const donde = $("#wWhere").value;
@@ -78,12 +82,16 @@ function syncWatch() {
     montarSemana($("#wDiasWrap"), $("#wDiaIda"), $("#wDiaVuelta"));
   }
   $("#wDateWrap").hidden = cuando !== "exact" && cuando !== "tramo";
+  if (existe("#wPuenteWrap")) {
+    $("#wPuenteWrap").hidden = cuando !== "puente";
+    if (cuando === "puente") puentesSeguimiento ??= llenarPuentes($("#wPuente"));
+  }
   if (existe("#wDepartRot")) {
     $("#wDepartRot").textContent = cuando === "tramo" ? "Entre" : "Fechas";
     $("#wDateBtn").dataset.modo = cuando === "tramo" ? "tramo" : "fechas";
   }
-  if (existe("#wNightsWrap")) $("#wNightsWrap").hidden = cuando === "exact" || cuando === "dias";
-  $("#wMonthsWrap").hidden = cuando === "exact" || FLEXIBLES.has(cuando);
+  if (existe("#wNightsWrap")) $("#wNightsWrap").hidden = cuando === "exact" || cuando === "dias" || cuando === "puente";
+  $("#wMonthsWrap").hidden = cuando === "exact" || FLEXIBLES.has(cuando) || cuando === "puente";
   if (cuando !== "exact" && cuando !== "tramo") $("#wCal").hidden = true;
   $("#watchHint").textContent = HINTS_W[`${donde}|${cuando}`] || "";
   cuadrarRejilla($("#watchForm"));
@@ -109,18 +117,25 @@ on("#watchForm", "submit", async (e) => {
     $("#wDateBtn").focus();
     return;
   }
-  const ventana = CON_MES.has(cuando)
-    ? mesEnTramo(val("#wMes"))
-    : cuando === "tramo"
-      ? { desde: $("#wDepart").value, hasta: $("#wReturn").value }
-      : { desde: "", hasta: "" };
+  const indice = val("#wPuente");
+  const puente = cuando === "puente" && indice !== "" ? (await puentesSeguimiento)[indice] : null;
+  if (cuando === "puente" && !puente) {
+    $("#watchHint").textContent = "Elige un puente de la lista.";
+    return;
+  }
+  let ventana = { desde: "", hasta: "" };
+  if (puente) ventana = puenteEnTramo(puente);
+  else if (CON_MES.has(cuando)) ventana = mesEnTramo(val("#wMes"));
+  else if (cuando === "tramo") ventana = { desde: $("#wDepart").value, hasta: $("#wReturn").value };
+  const noches = cuando === "exact" || cuando === "dias" ? "" : ventana.noches || val("#wNights") || "2-3";
   const mesTxt = CON_MES.has(cuando) ? $("#wMes").selectedOptions[0]?.textContent.trim() || val("#wMes") : "";
   const dias = cuando === "dias" ? `${val("#wDiaIda")}-${val("#wDiaVuelta")}` : "";
   const meses = $("#wMonths").value || 6;
   const origen = val("#wOrigen").toUpperCase();
   const personasW = Number($("#wAdults").value) || 1;
-  const cuandoTxt =
-    cuando === "exact"
+  const cuandoTxt = puente
+    ? `puente de ${puente.nombres[0]} (${fmtDate(puente.desde)} → ${fmtDate(puente.hasta)})`
+    : cuando === "exact"
       ? `${fmtDate(fecha)}${vuelta ? ` → ${fmtDate(vuelta)}` : ""}`
       : cuando === "mes"
         ? mesTxt
@@ -160,7 +175,7 @@ on("#watchForm", "submit", async (e) => {
       hasta: ventana.hasta,
       dias,
       horas: val("#wHoras"),
-      nights: cuando === "exact" || cuando === "dias" ? "" : val("#wNights") || "2-3",
+      nights: noches,
       max_price: $("#wMax").value,
       months: String(meses),
       adults: $("#wAdults").value || "2",

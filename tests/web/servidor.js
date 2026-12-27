@@ -29,7 +29,8 @@ function resolver(url) {
   // Como GitHub Pages: /condiciones sirve condiciones.html.
   else if (!path.extname(p)) p += ".html";
   // `..` fuera: esto sirve dos carpetas y nada mas.
-  const limpio = path.normalize(p).replace(/^(\.\.[/\\])+/, "");
+  // La entrada es una URL incluso cuando el servidor se ejecuta en Windows.
+  const limpio = path.posix.normalize(p.replaceAll("\\", "/"));
   if (limpio.startsWith("/data/")) return path.join(DATOS, limpio.slice("/data/".length));
   return path.join(WEB, limpio);
 }

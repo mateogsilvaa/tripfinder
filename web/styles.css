@@ -7014,4 +7014,10 @@ a, button, summary, label, select, [role="tab"], [role="button"] { touch-action:
   transition: border-color var(--t, 0.2s), color var(--t, 0.2s);
 }
 .sug:hover, .sug:focus-visible { border-color: var(--accent); color: var(--accent-txt); }
+/* Usar los 8 px de separación entre filas para alcanzar 44 px al tocar,
+   sin cambiar el tamaño de las sugerencias ni el espacio que ocupan. */
+@media (max-width: 760px) {
+  .sug { position: relative; }
+  .sug::after { content: ""; position: absolute; inset: -5px 0; }
+}
 @media (prefers-reduced-motion: reduce) { .sv-camas > summary::after { transition: none; } }

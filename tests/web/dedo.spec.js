@@ -96,6 +96,20 @@ test.describe("con el dedo, a lo ancho de un móvil", () => {
     expect(await pequenos(page)).toEqual([]);
   });
 
+  test("las sugerencias se pueden pulsar en su borde sin pisar la siguiente fila", async ({ page }) => {
+    await page.setViewportSize(ESTRECHO);
+    await page.route("https://date.nager.at/**", (r) => r.abort());
+    await page.goto("/buscar.html");
+    const ideas = page.locator("#sugeridas [data-sug]");
+    await expect(ideas.first()).toBeVisible();
+    const fallos = await ideas.evaluateAll((botones) => botones.filter((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const centro = y + height / 2;
+      return [-21, 21].some((d) => document.elementFromPoint(x + width / 2, centro + d) !== el);
+    }).map((el) => el.dataset.sug));
+    expect(fallos).toEqual([]);
+  });
+
   test("los paneles que se abren encima también", async ({ page }) => {
     // El botón de cerrar es lo primero que se busca al abrir una hoja, y era
     // de 32 px: el más pequeño de la casa justo donde más prisa hay.

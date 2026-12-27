@@ -139,6 +139,7 @@ try{if(localStorage.getItem("tf_planes")==="off")document.documentElement.classL
             <option value="mes-finde">Un mes, solo los findes</option>
             <option value="dias">Unos días de la semana</option>
             <option value="tramo">Entre dos fechas</option>
+            <option value="puente">Un puente</option>
             <option value="exact">Fechas exactas</option>
             <option value="anytime">Cualquier fecha</option>
           </select>
@@ -158,6 +159,10 @@ try{if(localStorage.getItem("tf_planes")==="off")document.documentElement.classL
         <label class="celda" id="wMesWrap" hidden>
           <span>Mes</span>
           <select id="wMes"></select>
+        </label>
+        <label class="celda" id="wPuenteWrap" hidden>
+          <span>Puente</span>
+          <select id="wPuente"><option value="">Cargando el calendario…</option></select>
         </label>
         <label class="celda" id="wDateWrap" hidden>
           <span id="wDepartRot">Fechas</span>

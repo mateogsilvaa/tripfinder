@@ -28,13 +28,62 @@ const capturar = async (page) => {
 const opciones = (page, sel) =>
   page.locator(`${sel} option`).evaluateAll((os) => os.map((o) => o.value));
 
-test("seguir ofrece lo mismo que buscar: origen y las siete maneras de decir cuándo", async ({ page }) => {
+test("seguir ofrece lo mismo que buscar: origen y las ocho maneras de decir cuándo", async ({ page }) => {
   await page.goto("/buscar.html");
   const cuandoBuscar = await opciones(page, "#fWhen");
   const origenesBuscar = await opciones(page, "#fOrigen");
   await page.goto("/seguimientos.html");
   expect(await opciones(page, "#wWhen")).toEqual(cuandoBuscar);
   expect(await opciones(page, "#wOrigen")).toEqual(origenesBuscar);
+});
+
+test("el mismo puente conserva la ventana y las noches al seguirlo", async ({ page }) => {
+  await conSesion(page);
+  const enviados = await capturar(page);
+  await page.clock.setFixedTime(new Date("2026-12-27T12:00:00Z"));
+  await page.addInitScript(() => localStorage.setItem("tf_festivos_v1", JSON.stringify({
+    t: Date.now(),
+    lista: [
+      { fecha: "2027-01-01", nombre: "Año Nuevo" },
+      { fecha: "2027-10-12", nombre: "Fiesta Nacional" },
+    ],
+  })));
+  await page.route("**/data/searches/index.json*", (r) => r.fulfill({ json: { searches: [] } }));
+  for (const [ruta, prefijo, form] of [
+    ["buscar", "f", "finderForm"],
+    ["seguimientos", "w", "watchForm"],
+  ]) {
+    await page.goto(`/${ruta}.html`);
+    await expect(page.locator(`#${form}:not(.candado)`)).toBeVisible();
+    await page.selectOption(`#${prefijo}When`, "puente");
+    const puente = page.locator(`#${prefijo}Puente`);
+    await expect(puente).toBeVisible();
+    await puente.selectOption("1");
+    await page.selectOption(`#${prefijo}When`, "tramo");
+    await expect(puente).toBeHidden();
+    await page.selectOption(`#${prefijo}When`, "puente");
+    await expect(puente).toHaveValue("1");
+    await page.click(`[form="${form}"]`);
+    await expect.poll(() => enviados.length).toBe(1);
+    const p = enviados.shift().client_payload;
+    expect(p.label).toContain("puente de Fiesta Nacional");
+    expect(p.viaje).toMatchObject({ desde: "2027-10-08", hasta: "2027-10-12", depart: "", return_date: "" });
+    expect(prefijo === "w" ? p.viaje.nights : p.nights).toBe("3-4");
+  }
+});
+
+test("un calendario sin puentes no guarda un seguimiento sin fechas", async ({ page }) => {
+  await conSesion(page);
+  const enviados = await capturar(page);
+  await page.addInitScript(() => localStorage.setItem("tf_festivos_v1", JSON.stringify({
+    t: Date.now(), lista: [{ fecha: "2020-01-01", nombre: "Pasado" }],
+  })));
+  await page.goto("/seguimientos.html");
+  await page.selectOption("#wWhen", "puente");
+  await expect(page.locator("#wPuente")).toContainText("No quedan puentes");
+  await page.click('[form="watchForm"]');
+  await expect(page.locator("#watchHint")).toContainText("Elige un puente");
+  expect(enviados).toEqual([]);
 });
 
 test("seguir los findes de un mes desde Valencia lo apunta así", async ({ page }) => {

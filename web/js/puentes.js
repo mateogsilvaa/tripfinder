@@ -11,7 +11,7 @@
 
    Si Nager no contesta, se tira de la lista escrita abajo: un formulario no
    puede quedarse sin la opción porque un tercero esté caído. */
-import { fetchJSON } from "./base.js";
+import { fetchJSON, fmtDate } from "./base.js";
 
 const CACHE = "tf_festivos_v1";
 const REGION = "ES-MD";
@@ -111,6 +111,20 @@ export function calcularPuentes(lista, hoy = new Date()) {
     puentes.push({ desde, hasta, dias, nombres: [f.nombre], hacePuente });
   }
   return puentes;
+}
+
+/* Buscar y Seguir muestran el mismo calendario. El nombre viene de fuera,
+   así que cada opción se crea como texto. */
+export async function llenarPuentes(select) {
+  const lista = calcularPuentes(await festivos());
+  const opciones = lista.map((p, i) => new Option(
+    `${p.nombres.join(" + ")} · ${fmtDate(p.desde, true)} → ${fmtDate(p.hasta, true)} · ${p.dias} días` +
+      (p.hacePuente ? " (cogiendo 1)" : ""),
+    String(i)
+  ));
+  if (!opciones.length) opciones.push(new Option("No quedan puentes este año", ""));
+  select.replaceChildren(...opciones);
+  return lista;
 }
 
 /* Lo que se manda al barrido: un tramo que empieza la tarde de antes (se sale
