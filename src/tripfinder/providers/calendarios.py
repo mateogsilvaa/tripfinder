@@ -166,7 +166,9 @@ class CalendariosProvider(FlightProvider):
                     return vigentes
         self.stats["consultas"] += 1
         try:
-            html = get_text(url, throttle_key=f"cal-{cia}", min_interval=4, retries=1, timeout=16)
+            # Un corte de conexión no debería descartar todos los días de la
+            # ruta. Un solo reintento espaciado, sin repetir el parseo fallido.
+            html = get_text(url, throttle_key=f"cal-{cia}", min_interval=4, retries=2, timeout=16)
             tarifas = leer_calendario(html, cia, origen, destino, solo_ida, ahora)
         except Exception as exc:  # noqa: BLE001 - cada calendario es independiente
             msg = f"{NOMBRES[cia]} {origen}-{destino}: calendario no disponible"

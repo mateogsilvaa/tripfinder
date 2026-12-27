@@ -79,12 +79,16 @@ def _ventanas(dest: str, cuantas: int = 12) -> list[tuple[str, date, date]]:
     ]
 
 
-def test_una_portada_con_http_200_no_es_una_ruta_vacia(cuaderno, monkeypatch):
+@pytest.mark.parametrize("contenido", [
+    "Buscar vuelos",
+    "No se han devuelto resultados. Vaya, se ha producido un error. Volver a cargar",
+])
+def test_una_portada_con_http_200_no_es_una_ruta_vacia(cuaderno, monkeypatch, contenido):
     descargadas = []
 
     def portada(*args):
         descargadas.append(args)
-        return "<html><title>Google Flights</title><body>Buscar vuelos</body></html>"
+        return f"<html><title>Google Flights</title><body>{contenido}</body></html>"
 
     monkeypatch.setattr(gf.GoogleFlightsProvider, "_descargar", portada)
     for reiniciar in [False, False, True]:

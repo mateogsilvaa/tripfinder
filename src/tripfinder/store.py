@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -133,6 +134,55 @@ class Store:
 
     def tablon_index(self) -> list[dict[str, Any]]:
         return list(self._read("tablon/index.json", {"origenes": []}).get("origenes", []))
+
+    def depurar_tablones(self, hoy: date) -> tuple[int, int]:
+        """Mantener vigentes también los orígenes que esperan su turno.
+
+        Se conservan las fechas de consulta del índice y del tablón. Cambiarlas
+        haría que la rotación mandara al final de la cola a quien toca buscar.
+        """
+        indice = self._read("tablon/index.json", {"origenes": []})
+        retiradas = corregidas = 0
+        for origen in indice.get("origenes", []):
+            iata = origen.get("iata")
+            if not isinstance(iata, str) or not re.fullmatch("[A-Z]{3}", iata):
+                continue
+            nombre = f"tablon/{iata}.json"
+            datos = self._read(nombre, {})
+            if not isinstance(datos, dict) or not isinstance(datos.get("offers"), list):
+                continue
+            vigentes = []
+            cambios = 0
+            for o in datos["offers"]:
+                if not isinstance(o, dict):
+                    continue
+                try:
+                    salida = date.fromisoformat(o.get("depart_date", ""))
+                except (TypeError, ValueError):
+                    continue
+                if salida <= hoy:
+                    continue
+                vigentes.append(o)
+                # Los tablones antiguos de Ryanair contaban otra noche cuando
+                # la vuelta aterrizaba al día siguiente. Cuenta la salida.
+                if o.get("provider") == "ryanair" and o.get("return_date"):
+                    try:
+                        noches = (date.fromisoformat(o["return_date"]) - salida).days
+                    except (TypeError, ValueError):
+                        continue
+                    if noches >= 0 and noches != o.get("nights"):
+                        o["nights"] = noches
+                        cambios += 1
+            bajas = len(datos["offers"]) - len(vigentes)
+            if bajas or cambios:
+                retiradas += bajas
+                corregidas += cambios
+                datos.update(count=len(vigentes), offers=vigentes)
+                self._write(nombre, datos, compacto=True)
+                origen.update(count=len(vigentes), destinos=len({o.get("destination") for o in vigentes}))
+        if retiradas or corregidas:
+            self._write("tablon/index.json", indice)
+        return retiradas, corregidas
 
     # -- continentes -----------------------------------------------------
     def save_continents(self) -> dict[str, str] | None:

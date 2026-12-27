@@ -678,6 +678,9 @@ def cmd_scan_flights(args: argparse.Namespace) -> int:
     todo.sort(key=lambda o: (-o.score, o.price))
     store.save_tablon(origen, cfg.routes[0].origin_name or origen, todo)
     store.save_offers(_publicables(_para_portada(todo), args.limit), errors=errors, fuentes=fuentes)
+    retiradas, corregidas = store.depurar_tablones(date.today())
+    if retiradas or corregidas:
+        log.info("Tablones: %d salidas retiradas, %d estancias corregidas", retiradas, corregidas)
     # El mapa de continentes que usa el filtro de la portada. Sale del listado
     # mundial, que es estatico, asi que casi siempre escribe lo mismo y no
     # genera commit; esta aqui para que no se pueda quedar viejo.

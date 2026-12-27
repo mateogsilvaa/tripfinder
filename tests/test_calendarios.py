@@ -4,8 +4,9 @@ import json
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+import requests
 
-from tripfinder import cache, cli
+from tripfinder import cache, cli, util
 from tripfinder.config import Route
 from tripfinder.providers import calendarios as c
 from tripfinder.store import Store
@@ -85,6 +86,29 @@ def test_conserva_el_precio_mas_reciente_entre_modulos_y_dias_rotos(histograma):
 def test_descarta_fechas_precios_y_trayectos_no_comparables(cambios):
     html = pagina({**tarifa(), **cambios})
     assert not c.leer_calendario(html, "TP", "MAD", "LIS", False, AHORA)
+
+
+def test_un_corte_de_red_no_pierde_el_calendario_entero(proveedor, monkeypatch):
+    intentos = []
+    pausas = []
+
+    def consultar(url, **kwargs):
+        intentos.append(url)
+        if len(intentos) == 1:
+            raise requests.ConnectionError("conexión interrumpida")
+        respuesta = requests.Response()
+        respuesta.status_code = 200
+        respuesta._content = pagina(tarifa()).encode()
+        return respuesta
+
+    monkeypatch.setattr(util.requests, "get", consultar)
+    monkeypatch.setattr(util, "throttle", lambda clave, segundos: pausas.append((clave, segundos)))
+    monkeypatch.setattr(util.time, "sleep", lambda segundos: None)
+    pares = [(date(2027, 2, 18), date(2027, 2, 21))]
+    [o] = proveedor.buscar_fechas(RUTA, ["LIS"], pares)
+    assert o.price == 93.21 and not proveedor.errores
+    assert intentos == [o.deep_link, o.deep_link]
+    assert pausas == [("cal-TP", 4), ("cal-TP", 4)]
 
 
 @pytest.mark.parametrize("html", ["<html>portada</html>", pagina(tenant="bt"), pagina(histograma="nuevo")])
