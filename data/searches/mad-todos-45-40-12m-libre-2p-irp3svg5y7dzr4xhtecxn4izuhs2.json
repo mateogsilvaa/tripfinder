@@ -1,0 +1,32 @@
+{
+  "slug": "mad-todos-45-40-12m-libre-2p-irp3svg5y7dzr4xhtecxn4izuhs2",
+  "label": "Donde sea · 12 meses · hasta 40 € · 2 pers.",
+  "request": {
+    "destination": "",
+    "label": "Donde sea · 12 meses · hasta 40 € · 2 pers.",
+    "max_price": 40.0,
+    "nights_min": 4,
+    "nights_max": 5,
+    "months": 12,
+    "weekend_only": false,
+    "adults": 2,
+    "origin": "MAD",
+    "depart": "",
+    "return_date": "",
+    "desde": "",
+    "hasta": "",
+    "dias": "",
+    "horas": "",
+    "solo": "",
+    "sin": "",
+    "owner": "irp3SvG5Y7dzR4XHTEcxN4IZuhs2",
+    "owner_name": "iria",
+    "slug": "mad-todos-45-40-12m-libre-2p-irp3svg5y7dzr4xhtecxn4izuhs2"
+  },
+  "generated_at": "2026-12-27",
+  "errors": [],
+  "count": 0,
+  "owner": "irp3SvG5Y7dzR4XHTEcxN4IZuhs2",
+  "owner_name": "iria",
+  "offers": []
+}
