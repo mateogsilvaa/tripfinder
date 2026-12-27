@@ -255,8 +255,10 @@ def _publicables(found: list[FlightOffer], limite: int) -> list[FlightOffer]:
 
 def _escalas_vigentes(store: Store, origen: str) -> list[FlightOffer]:
     """Las escalas propias del tablon que todavia no han salido."""
+    from .escalas import conexiones_validas
+
     hoy = date.today().isoformat()
-    return [o for o in store.load_tablon(origen) if o.via and o.depart_date > hoy]
+    return [o for o in store.load_tablon(origen) if o.via and o.depart_date > hoy and conexiones_validas(o)]
 
 
 ESCALAS_EN_PORTADA = 40
@@ -295,7 +297,7 @@ def _tanda(lista: list[str], cuantos: int, hoy: date | None = None, *, hora: int
 
 def cmd_scan_escalas(args: argparse.Namespace) -> int:
     from . import routes as rutas
-    from .escalas import Escalas, salidas_de_finde
+    from .escalas import Escalas, conexiones_validas, salidas_de_finde
 
     cfg = load_config(args.config)
     conf = dict(cfg.raw.get("escalas", {}) or {})
@@ -339,7 +341,9 @@ def cmd_scan_escalas(args: argparse.Namespace) -> int:
     # Se sustituyen las de los puentes de esta tanda; las de los demas se quedan.
     antes = store.load_tablon(origen)
     hoy = date.today().isoformat()
-    quedan = [o for o in antes if not (o.via and (o.via in tanda or o.depart_date <= hoy))]
+    quedan = [o for o in antes if not o.via or (
+        o.via not in tanda and o.depart_date > hoy and conexiones_validas(o)
+    )]
     todo = _dedupe(quedan + nuevas)
     todo.sort(key=lambda o: (-o.score, o.price))
     store.save_tablon(origen, nombre, todo)

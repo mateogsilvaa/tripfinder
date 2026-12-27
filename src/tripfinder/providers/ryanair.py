@@ -82,6 +82,7 @@ def precios_por_dia(
                 "price": round(float(precio), 2),
                 "time": str(t.get("departureDate") or "")[11:16],
                 "arrive": str(t.get("arrivalDate") or "")[11:16],
+                "arrive_date": str(t.get("arrivalDate") or "")[:10],
                 "origin": origen,
                 "destination": destino,
                 "airline": "Ryanair",

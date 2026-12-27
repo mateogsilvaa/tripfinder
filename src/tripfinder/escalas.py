@@ -47,8 +47,8 @@ NOMBRES_PUENTE = {
 
 def _min(hhmm: str) -> int | None:
     try:
-        h, m = hhmm.split(":")
-        return int(h) * 60 + int(m)
+        h, m = map(int, hhmm.split(":"))
+        return h * 60 + m if 0 <= h < 24 and 0 <= m < 60 else None
     except (AttributeError, ValueError):
         return None
 
@@ -73,10 +73,40 @@ def tramo(leg: Leg) -> dict[str, Any]:
         "date": leg.date,
         "time": leg.time,
         "arrive": leg.arrive,
+        "arrive_date": leg.arrive_date,
         "price": leg.price,
         "airline": leg.airline,
         "deep_link": leg.deep_link,
     }
+
+
+def _llegada_en_el_dia(t: dict) -> int | None:
+    """Minuto de llegada si aún es el día previsto para el segundo vuelo."""
+    sale, llega = _min(t.get("time", "")), _min(t.get("arrive", ""))
+    if sale is None or llega is None:
+        return None
+    if t.get("arrive_date"):
+        return llega if t["arrive_date"] == t.get("date") else None
+    # Los tablones antiguos no guardaban la fecha de llegada. Un 21:35
+    # → 00:15 no permite enlazar con el 06:55 del día de salida.
+    return llega if llega >= sale else None
+
+
+def _conexion(primero: dict, segundo: dict) -> int | None:
+    if (not primero.get("date") or primero["date"] != segundo.get("date")
+            or primero.get("destination") != segundo.get("origin")
+            or _llegada_en_el_dia(primero) is None):
+        return None
+    return espera(primero["arrive"], segundo.get("time", ""))
+
+
+def conexiones_validas(oferta: FlightOffer) -> bool:
+    """Revisar también las escalas que se conservan de un barrido anterior."""
+    t = oferta.tramos
+    return (isinstance(t, list) and len(t) == 4 and all(isinstance(x, dict) for x in t)
+            and bool(oferta.escala_ida and oferta.escala_vuelta)
+            and _conexion(t[0], t[1]) == oferta.escala_ida
+            and _conexion(t[2], t[3]) == oferta.escala_vuelta)
 
 
 def combinar(
@@ -84,8 +114,9 @@ def combinar(
     adultos: int = 1,
 ) -> FlightOffer | None:
     """Los cuatro tramos, en una oferta. None si alguna escala no cuadra."""
-    e_ida = espera(ida1.arrive, ida2.time)
-    e_vuelta = espera(vuelta1.arrive, vuelta2.time)
+    tramos = [tramo(x) for x in (ida1, ida2, vuelta1, vuelta2)]
+    e_ida = _conexion(tramos[0], tramos[1])
+    e_vuelta = _conexion(tramos[2], tramos[3])
     if e_ida is None or e_vuelta is None:
         return None
     noches = (date.fromisoformat(vuelta1.date) - date.fromisoformat(ida2.date)).days
@@ -117,7 +148,7 @@ def combinar(
         via_name=via_nombre,
         escala_ida=e_ida,
         escala_vuelta=e_vuelta,
-        tramos=[tramo(x) for x in (ida1, ida2, vuelta1, vuelta2)],
+        tramos=tramos,
     )
 
 
@@ -172,6 +203,7 @@ class Escalas:
                     date=cuando[:10],
                     time=cuando[11:16],
                     arrive=llega[11:16],
+                    arrive_date=llega[:10],
                     price=round(float(precio), 2),
                     destination_name=(arr.get("city") or {}).get("name") or arr["iataCode"],
                     destination_country=arr.get("countryName", ""),
@@ -181,7 +213,8 @@ class Escalas:
             )
         return salida
 
-    def desde(self, puente: str, dia: date, despues_de: str, hasta: list[str] | None = None) -> list[Leg]:
+    def desde(self, puente: str, dia: date, despues_de: str, hasta: list[str] | None = None,
+              *, antes_de: str = "23:59") -> list[Leg]:
         """Lo mas barato de ese dia desde el puente a cada destino, saliendo
         despues de una hora. Pagina hasta tres veces: Bergamo tiene muchos."""
         params: dict[str, Any] = {
@@ -189,17 +222,27 @@ class Escalas:
             "outboundDepartureDateFrom": dia.isoformat(),
             "outboundDepartureDateTo": dia.isoformat(),
             "outboundDepartureTimeFrom": despues_de,
-            "outboundDepartureTimeTo": "23:59",
+            "outboundDepartureTimeTo": antes_de,
         }
         if hasta:
             params["arrivalAirportIataCodes"] = ",".join(hasta)
         legs: list[Leg] = []
         for pagina in range(3 if not hasta else 1):
             fares = self._llamar({**params, "offset": pagina * PAGE_SIZE})
-            legs += self._legs(fares)
+            legs.extend(t for t in self._legs(fares)
+                        if t.date == dia.isoformat() and t.origin == puente
+                        and (not hasta or t.destination in hasta)
+                        and despues_de <= t.time <= antes_de)
             if len(fares) < PAGE_SIZE:
                 break
         return legs
+
+    def _al_puente(self, origen: str, puente: str, dia: date) -> Leg | None:
+        """Primera mitad de una conexión, con tiempo para salir del puente."""
+        limite = 23 * 60 + 59 - self.margen
+        opciones = self.desde(origen, dia, "00:00", hasta=[puente], antes_de=_hhmm(limite))
+        a_tiempo = [t for t in opciones if (m := _llegada_en_el_dia(tramo(t))) is not None and m <= limite]
+        return min(a_tiempo, key=lambda x: x.price, default=None)
 
     # -- el barrido --------------------------------------------------------
     def buscar(self, origen: str, origen_nombre: str, puente: str, salidas: list[date],
@@ -221,19 +264,27 @@ class Escalas:
             ida1 = Leg(
                 provider="ryanair", airline="Ryanair", origin=origen, destination=puente,
                 date=dia.isoformat(), time=primero["time"], arrive=primero["arrive"],
+                arrive_date=primero.get("arrive_date", ""),
                 price=primero["price"], destination_name=via_nombre,
                 deep_link=links.ryanair(origen, puente, dia.isoformat(), adultos=self.adultos),
             )
-            a_partir = _min(ida1.arrive)
+            a_partir = _llegada_en_el_dia(tramo(ida1))
+            if a_partir is None or a_partir + self.margen > 23 * 60 + 59:
+                # El más barato aterriza demasiado tarde. Puede haber otro
+                # vuelo ese día que sí deje margen para el siguiente tramo.
+                ida1 = self._al_puente(origen, puente, dia)
+                if ida1 is None:
+                    continue
+                a_partir = _min(ida1.arrive)
             if a_partir is None:
                 continue
-            # Se sigue el mismo dia: si el primero aterriza tarde, no hay segundo.
-            if a_partir + self.margen > 23 * 60:
-                continue
+            # El buscador devuelve solo el más barato por destino. Acotar
+            # también el final evita que oculte vuelos dentro de la ventana.
             nuevos = [
-                leg for leg in self.desde(puente, dia, _hhmm(a_partir + self.margen))
+                leg for leg in self.desde(puente, dia, _hhmm(a_partir + self.margen),
+                                         antes_de=_hhmm(a_partir + self.maximo_espera))
                 if leg.destination not in self.directos and leg.destination != origen
-                and (espera(ida1.arrive, leg.time) or 0) <= self.maximo_espera
+                and self.margen <= (espera(ida1.arrive, leg.time) or 0) <= self.maximo_espera
             ]
             nuevos.sort(key=lambda x: x.price)
             for ida2 in nuevos[: self.por_dia]:
@@ -250,37 +301,31 @@ class Escalas:
 
     def _vuelta(self, origen, origen_nombre, puente, via_nombre, ida1, ida2, dia, calendario):
         # Destino -> puente ese dia, el que sea; luego puente -> casa con margen.
-        de_vuelta = [
-            leg for leg in self._legs(self._llamar({
-                "departureAirportIataCode": ida2.destination,
-                "arrivalAirportIataCodes": puente,
-                "outboundDepartureDateFrom": dia.isoformat(),
-                "outboundDepartureDateTo": dia.isoformat(),
-            }))
-            if leg.destination == puente
-        ]
-        if not de_vuelta:
+        vuelta1 = self._al_puente(ida2.destination, puente, dia)
+        if vuelta1 is None:
             return None
-        vuelta1 = min(de_vuelta, key=lambda x: x.price)
         llega = _min(vuelta1.arrive)
-        if llega is None or llega + self.margen > 23 * 60 + 30:
+        if llega is None:
             return None
         casa = calendario.get(dia.isoformat())
         vuelta2: Leg | None = None
-        if casa and (espera(vuelta1.arrive, casa.get("time", "")) or 0) >= self.margen:
+        if (casa and casa.get("arrive")
+                and self.margen <= (espera(vuelta1.arrive, casa.get("time", "")) or 0) <= self.maximo_espera):
             vuelta2 = Leg(
                 provider="ryanair", airline="Ryanair", origin=puente, destination=origen,
                 date=dia.isoformat(), time=casa["time"], arrive=casa.get("arrive", ""),
+                arrive_date=casa.get("arrive_date", ""),
                 price=casa["price"], destination_name=origen_nombre,
                 deep_link=links.ryanair(puente, origen, dia.isoformat(), adultos=self.adultos),
             )
         else:
-            # El mas barato del dia sale antes de que llegues: el siguiente que sí cuadre.
-            tarde = self.desde(puente, dia, _hhmm(llega + self.margen), hasta=[origen])
+            # El más barato del día sale demasiado pronto o demasiado tarde.
+            tarde = self.desde(puente, dia, _hhmm(llega + self.margen), hasta=[origen],
+                               antes_de=_hhmm(llega + self.maximo_espera))
             vuelta2 = min(tarde, key=lambda x: x.price) if tarde else None
         if vuelta2 is None or not vuelta2.arrive:
             return None
-        if (espera(vuelta1.arrive, vuelta2.time) or 0) > self.maximo_espera:
+        if not self.margen <= (espera(vuelta1.arrive, vuelta2.time) or 0) <= self.maximo_espera:
             return None
         return combinar(ida1, ida2, vuelta1, vuelta2, origen_nombre=origen_nombre,
                         via_nombre=via_nombre, adultos=self.adultos)

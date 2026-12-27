@@ -30,6 +30,7 @@ class Leg:
     deep_link: str = ""
     found_at: str = field(default_factory=_now)
     adults: int = 1
+    arrive_date: str = ""  # Fecha local en destino si la proporciona la compañía.
 
 
 @dataclass
