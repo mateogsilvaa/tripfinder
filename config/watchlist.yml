@@ -35,7 +35,7 @@ notify:
 providers:
   - ryanair          # sin API key
   - wizzair          # su propia API, descubriendo la version en cada ejecucion
-  - calendarios      # TAP, AEGEAN, airBaltic y Royal Air Maroc, fechas y precios orientativos
+  - calendarios      # Tarifas fechadas de las webs de las aerolíneas, sin credenciales
   - google_flights   # sin API key: contrasta el resto de aerolineas
   - amadeus          # se desactiva solo si no hay AMADEUS_CLIENT_ID/SECRET
 
@@ -131,9 +131,8 @@ search:
     # sirve una pagina de 4 kB y calla, y seguir preguntando solo alarga el
     # castigo y se come las consultas de las busquedas que vienen detras.
     tope_muros: 4
-    # Cuanto se le deja descansar despues de eso, en segundos. Vale para todo el
-    # proceso: el barrido levanta un provider por busqueda guardada y sin esto
-    # cada una volvia a darse contra la misma pared.
+    # La pausa se comparte entre el barrido y las búsquedas guardadas del
+    # mismo runner. Durante el descanso se aprovechan los precios en caché.
     descanso_segundos: 600
 
   # Pasajeros del vuelo (el precio mostrado es el total de ida y vuelta para todos)
@@ -148,9 +147,10 @@ long_haul:
   enabled: true
   # Tambien es la lista de hubs que se usa al buscar un continente entero:
   # escribir "Asia" busca los de aqui, no los 956 aeropuertos del listado.
-  destinations: [JFK, EWR, MIA, CUN, MEX, BOG, LIM, GRU, EZE, BKK, DXB, DOH, NRT, ICN, SIN, DEL, YYZ, LAX, JNB, CPT,
+  destinations: [JFK, EWR, MIA, CUN, MEX, BOG, LIM, GRU, EZE, BKK, DXB, DOH, NRT, ICN, SIN, DEL, YYZ, YUL, LAX, JNB, CPT,
                  SYD, MEL, AKL]
   nights: 8
+  calendar_nights: [7, 8]  # Air Canada publica sobre todo semanas completas.
   months: 8          # cuantos meses vista muestrear
   max_price: 650     # por persona, ida y vuelta
   max_queries: 16
@@ -196,8 +196,8 @@ escalas:
   max_consultas: 160
 
 # MAS CIUDADES DE SALIDA (`scan-origenes`): el tablon de cada una se guarda en
-# `data/tablon/<IATA>.json` y la portada deja elegir «desde». Solo Ryanair y
-# Wizz (Google se queda en Madrid, que es donde tiene el tope de consultas).
+# `data/tablon/<IATA>.json` y la portada deja elegir «desde». Ryanair, Wizz y
+# calendarios públicos (Google se queda en Madrid).
 # Cada pasada barre las `por_tanda` mas viejas.
 origenes:
   por_tanda: 3

@@ -227,6 +227,11 @@ def _norm(texto: str) -> str:
 # nombre del municipio). Van a IATA directamente: es lo unico que no se presta
 # a interpretaciones.
 ALIAS: dict[str, str] = {
+    "gatwick": "LGW", "londres gatwick": "LGW", "london gatwick": "LGW",
+    "luton": "LTN", "londres luton": "LTN", "london luton": "LTN",
+    "stansted": "STN", "londres stansted": "STN", "heathrow": "LHR", "londres heathrow": "LHR",
+    "malpensa": "MXP", "milan malpensa": "MXP", "milan linate": "LIN", "milan bergamo": "BGY",
+    "vilnius": "VNO", "tesalonica": "SKG", "thessaloniki": "SKG",
     "nueva york": "JFK", "new york": "JFK", "nueva jersey": "EWR",
     "los angeles": "LAX", "san francisco": "SFO", "chicago": "ORD",
     "washington": "IAD", "boston": "BOS", "miami": "MIA", "orlando": "MCO",
@@ -301,6 +306,12 @@ def resolve_many(texto: str, cfg: Config) -> list[tuple[str, str, str]]:
     aeropuertos de ese pais y se buscan todos.
     """
     objetivo = _norm(texto)
+    # Una ciudad puede ofrecer varias rutas. Si se indicó un aeropuerto,
+    # respetarlo. Las combinaciones siguen agrupándose por IATA, no por ciudad.
+    if objetivo in ("londres", "london", "lon"):
+        return [(iata, "Londres", "Reino Unido") for iata in ("LGW", "LTN", "STN", "LHR", "LCY", "SEN")]
+    if objetivo in ("milan", "mil"):
+        return [(iata, "Milán", "Italia") for iata in ("MXP", "LIN", "BGY")]
 
     # Una region —"los Balcanes", "los nordicos"— es un puñado de paises que se
     # viajan juntos. Va ANTES que el pais: ninguna region se llama como un pais,
@@ -525,7 +536,9 @@ def dias_de_la_semana(texto: str) -> tuple[int, int] | None:
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
-def _fechas_de_calendario(req: SearchRequest, ventanas: list[tuple[date, date]]) -> list[tuple[date, date]]:
+def _fechas_de_calendario(
+    req: SearchRequest, ventanas: list[tuple[date, date]], *, completo: bool = False,
+) -> list[tuple[date, date]]:
     """Aprovecha todos los días de los meses ya pedidos a un calendario.
 
     Ryanair y Google pagan una consulta por pareja de fechas. Un calendario
@@ -537,6 +550,9 @@ def _fechas_de_calendario(req: SearchRequest, ventanas: list[tuple[date, date]])
     meses = {(f.year, f.month) for par in ventanas for f in par}
     desde = ventanas[0][0]
     hasta = _fecha(req.hasta) or date.today() + timedelta(days=int(req.months * 30.4))
+    if completo:
+        # La última fecha del muestreo quincenal puede caer el mes anterior.
+        meses.add((hasta.year, hasta.month))
     opciones = []
     for anio, mes in sorted(meses):
         primero = date(anio, mes, 1)
@@ -775,8 +791,8 @@ def run_search(req: SearchRequest, cfg: Config, history: dict, max_queries: int 
         resultado.errors.append("no hay ningun proveedor de vuelos disponible")
         return resultado
 
-    fechas = _candidate_trips(req, weekend_cfg)[:max_queries]
-    calendario = _fechas_de_calendario(req, fechas) if wizz or calendarios else []
+    ventanas = _candidate_trips(req, weekend_cfg)
+    fechas = ventanas[:max_queries]
     log.info(
         "Busqueda %s: %d ventanas y %d destinos posibles, hasta %s",
         iata or "cualquier destino",
@@ -845,18 +861,21 @@ def run_search(req: SearchRequest, cfg: Config, history: dict, max_queries: int 
     # destinos que no aparecian por ningun lado.
     if wizz is not None:
         try:
-            for oferta in wizz.buscar_fechas(route, list(nombres_dest), calendario):
+            for oferta in wizz.buscar_fechas(route, list(nombres_dest), _fechas_de_calendario(req, fechas)):
                 anotar(oferta)
             resultado.errors.extend(getattr(wizz, "errores", []))
         except Exception as exc:  # noqa: BLE001
             log.warning("Busqueda: Wizz fallo (%s)", exc)
             resultado.errors.append(f"wizzair: {exc}")
 
-    # Los calendarios publican precios para una persona sin horarios, de modo
-    # que no son una confirmación de una franja concreta.
+    # Solo easyJet publica horas de ambos trayectos en el calendario y
+    # sus tarifas corresponden a una reserva de dos personas.
     sueltos = list(getattr(wizz, "sueltos", []))
-    if calendarios and universo and not req.horas:
+    if calendarios and universo and (not req.horas or req.adults == 2):
         try:
+            # El presupuesto de Seguimientos limita peticiones, no fechas
+            # incluidas en una página que ya hemos descargado.
+            calendario = _fechas_de_calendario(req, ventanas, completo=True)
             for oferta in calendarios.buscar_fechas(route, list(universo), calendario):
                 anotar(oferta)
             sueltos.extend(calendarios.sueltos)
@@ -883,8 +902,8 @@ def run_search(req: SearchRequest, cfg: Config, history: dict, max_queries: int 
             log.warning("Busqueda: Google fallo (%s)", exc)
             resultado.errors.append(f"google: {exc}")
         if getattr(google, "bloqueado", False):
-            resultado.errors.append("Google devolvio paginas vacias: puede faltar alguna aerolinea")
-        elif any(getattr(google, "stats", {}).get(k) for k in ("incompletas", "errores")):
+            resultado.errors.append("Google Flights ha limitado las consultas. Puede faltar alguna tarifa.")
+        elif any(getattr(google, "stats", {}).get(k) for k in ("incompletas", "errores", "pausadas")):
             resultado.errors.append("Google Flights no pudo leer todas las tarifas. La cobertura es parcial.")
 
     ofertas = list(encontradas.values())
@@ -898,7 +917,7 @@ def run_search(req: SearchRequest, cfg: Config, history: dict, max_queries: int 
     if ryanair:
         cfg_mixtos = {**search_cfg, "nights_min": noches[0], "nights_max": noches[1]}
         sueltos += completar_ryanair(ofertas, sueltos, req.origin, cfg_mixtos, list(nombres_dest))
-    exactas = {(a.isoformat(), b.isoformat()) for a, b in fechas}
+    exactas = {(a.isoformat(), b.isoformat()) for a, b in ventanas}
     for mixta in mezclar(ofertas, *noches, sueltos=sueltos, origen=req.origin, horarios=bool(req.horas)):
         if (req.depart or req.par_de_dias or req.weekend_only) and (
             mixta.depart_date, mixta.return_date

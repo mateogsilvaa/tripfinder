@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import re
 import time
+from contextlib import suppress
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 import requests
@@ -173,6 +175,20 @@ def hay_sigilo() -> bool:
 _SIGILO: bool | None = None
 
 
+class LimitePeticiones(RuntimeError):
+    """La fuente pide que paremos. Retry-After admite segundos o una fecha HTTP."""
+
+    def __init__(self, respuesta: requests.Response):
+        super().__init__(f"HTTP {respuesta.status_code}")
+        valor = respuesta.headers.get("Retry-After", "").strip()
+        self.espera = 0.0
+        if valor.isascii() and valor.isdigit():
+            self.espera = float(valor)
+        elif valor:
+            with suppress(ValueError, TypeError, OverflowError, OSError):
+                self.espera = max(0.0, parsedate_to_datetime(valor).timestamp() - time.time())
+
+
 def get_text(
     url: str,
     *,
@@ -183,6 +199,7 @@ def get_text(
     retries: int = 3,
     throttle_key: str | None = None,
     min_interval: float = 0.0,
+    parar_si_limite: bool = False,
 ) -> str:
     """Una pagina, con los mismos reintentos que `get_json`.
 
@@ -205,12 +222,16 @@ def get_text(
             throttle(throttle_key, min_interval)
         try:
             r = requests.get(url, params=params, headers=h, timeout=timeout)
+            if parar_si_limite and r.status_code in (403, 429):
+                raise LimitePeticiones(r)
             # 429 es "vas muy rapido", no "no existe": se espera y se vuelve.
             if r.status_code == 429:
                 time.sleep(3 * (intento + 1))
                 continue
             r.raise_for_status()
             return r.text
+        except LimitePeticiones:
+            raise
         except Exception as exc:  # noqa: BLE001 - se reintenta y luego se propaga
             last = exc
             log.debug("GET %s fallo (intento %d/%d): %s", url, intento + 1, retries, exc)

@@ -360,6 +360,14 @@ def cmd_scan_escalas(args: argparse.Namespace) -> int:
 # --------------------------------------------------------------------------- #
 # scan-origenes: el tablon de otras ciudades de salida
 # --------------------------------------------------------------------------- #
+def _ruta_larga(ruta: Route, config: dict) -> Route:
+    tope = float(config.get("max_price", 650))
+    return Route(
+        origin=ruta.origin, origin_name=ruta.origin_name, destinations=list(config.get("destinations", [])),
+        max_price=tope, max_price_weekend=tope, baseline_price=tope * 1.6, baseline_price_weekend=tope * 1.6,
+    )
+
+
 def cmd_scan_origenes(args: argparse.Namespace) -> int:
     cfg = load_config(args.config)
     conf = dict(cfg.raw.get("origenes", {}) or {})
@@ -401,10 +409,13 @@ def cmd_scan_origenes(args: argparse.Namespace) -> int:
         )
         encontradas: list[FlightOffer] = []
         sueltos = []
+        larga = _ruta_larga(ruta, cfg.long_haul)
         for p in providers:
             try:
                 encontradas += p.search(ruta)
                 sueltos.extend(getattr(p, "sueltos", []))
+                if p.name == "calendarios":
+                    encontradas += p.largo_radio(larga, cfg.long_haul)
             except Exception as exc:  # noqa: BLE001
                 log.warning("%s desde %s: %s", p.name, origen, exc)
         from .mixtos import completar_ryanair, mezclar
@@ -420,7 +431,7 @@ def cmd_scan_origenes(args: argparse.Namespace) -> int:
         dur.aprender_de(encontradas)
         dur.completar_llegadas(encontradas)
         for o in encontradas:
-            score_offer(o, history, ruta, cfg.weekend)
+            score_offer(o, history, larga if o.long_haul else ruta, cfg.weekend)
             if not o.destination_name or o.destination_name == o.destination:
                 o.destination_name, pais = _nombre_mundial(o.destination)
                 o.destination_country = o.destination_country or pais
@@ -523,16 +534,21 @@ def cmd_scan_flights(args: argparse.Namespace) -> int:
             except Exception as exc:  # noqa: BLE001
                 log.warning("Google Flights fallo: %s", exc)
                 errors.append(f"google_flights: {exc}")
-        if getattr(google, "bloqueado", False):
-            errors.append(
-                "Google Flights devolvio casi todo vacio: probable limite de peticiones. "
-                "Esta tanda trae menos aerolineas de lo normal."
-            )
-
     # Otros continentes: estancias largas y presupuesto propio. Van aparte
     # porque un vuelo a Bangkok jamas competira con un finde a Bergamo, pero
     # un ofertón de largo radio no se puede dejar pasar.
     lh = cfg.long_haul
+    ruta_lh = _ruta_larga(cfg.routes[0], lh)
+    if calendarios is not None:
+        try:
+            for offer in calendarios.largo_radio(ruta_lh, lh):
+                score_offer(offer, history, ruta_lh, weekend_cfg)
+                found.append(offer)
+                if is_deal(offer, ruta_lh, min_score, "prefer"):
+                    deals.append(offer)
+        except Exception as exc:  # noqa: BLE001 - Google sigue siendo independiente
+            log.warning("Calendarios de largo radio: %s", exc)
+            errors.append(f"calendarios / largo radio: {exc}")
     if google is not None and lh.get("enabled", True) and lh.get("destinations"):
         noches = int(lh.get("nights", 8))
         pares, nombres = [], {}
@@ -552,15 +568,6 @@ def cmd_scan_flights(args: argparse.Namespace) -> int:
         ]
         google.limite = len(google.shortlist)
         google.names.update(nombres)
-        ruta_lh = Route(
-            origin=cfg.routes[0].origin,
-            origin_name=cfg.routes[0].origin_name,
-            destinations=list(lh["destinations"]),
-            max_price=float(lh.get("max_price", 650)),
-            max_price_weekend=float(lh.get("max_price", 650)),
-            baseline_price=float(lh.get("max_price", 650)) * 1.6,
-            baseline_price_weekend=float(lh.get("max_price", 650)) * 1.6,
-        )
         try:
             for offer in google.search(ruta_lh):
                 offer.long_haul = True
@@ -650,7 +657,9 @@ def cmd_scan_flights(args: argparse.Namespace) -> int:
         errors.extend(getattr(proveedor, "errores", ()))
     if calendarios is not None:
         fuentes["calendarios"] = dict(calendarios.stats)
-    if google is not None and (google.stats.get("incompletas") or google.stats.get("errores")):
+    if google is not None and google.bloqueado:
+        errors.append("Google Flights ha limitado las consultas. Puede faltar alguna tarifa.")
+    elif google is not None and any(google.stats.get(k) for k in ("incompletas", "errores", "pausadas")):
         errors.append("Google Flights no pudo leer todas las tarifas. La cobertura es parcial.")
     # Los que estaban encendidos y no han puesto nada, con su nombre. Sin esta
     # linea, un proveedor roto y un proveedor sin suerte son indistinguibles.
@@ -663,9 +672,9 @@ def cmd_scan_flights(args: argparse.Namespace) -> int:
         fuentes["google"] = {**google.stats, "bloqueado": bool(google.bloqueado)}
         log.info(
             "Google: %d consultas, %d tarifas, %d saltadas por ruta vacia, "
-            "%d servidas de memoria, %d muros",
+            "%d servidas de memoria, %d muros, %d en pausa",
             google.stats["consultas"], google.stats["tarifas"], google.stats["saltadas"],
-            google.stats["repetidas"], google.stats["muros"],
+            google.stats["repetidas"], google.stats["muros"], google.stats.get("pausadas", 0),
         )
     # Lo aprendido sobre rutas sin vuelo, al disco: es lo que ahorra el barrido
     # que viene. Y de paso se tira lo que ya caduco de la cache de consultas,

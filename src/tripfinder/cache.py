@@ -72,6 +72,17 @@ def guardar(clave: str, valor: Any) -> None:
         log.debug("Cache: no se pudo guardar (%s)", exc)
 
 
+def pausa(fuente: str) -> float:
+    """Segundos de espera compartidos por las fases de un mismo barrido."""
+    hasta = leer(f"pausa:{fuente}")
+    return max(0.0, hasta - time.time()) if isinstance(hasta, (int, float)) else 0.0
+
+
+def pausar(fuente: str, segundos: float) -> None:
+    if segundos > pausa(fuente):
+        guardar(f"pausa:{fuente}", time.time() + segundos)
+
+
 def limpiar() -> int:
     """Borra lo caducado. Devuelve cuantos ficheros ha quitado."""
     if not RAIZ.exists():

@@ -30,7 +30,7 @@ from html import unescape
 from .. import cache, rutas_vacias
 from ..config import Route
 from ..models import FlightOffer
-from ..util import get_text, hay_sigilo, throttle
+from ..util import LimitePeticiones, get_text, hay_sigilo, throttle
 from . import links
 from .base import FlightProvider, register
 
@@ -67,7 +67,15 @@ OPERADO_RE = re.compile(r"\s*Operad[oa]s? por\s+[^.]+\.?$", re.IGNORECASE)
 ESCALAS_PREFIJO_RE = re.compile(r"^\s*(?:\d+\s+)?escalas?\s+(?:de|con)\s+", re.IGNORECASE)
 TIME_RE = re.compile(r"Sale de .*? a la[s]? (\d{1,2}:\d{2})", re.IGNORECASE)
 ARRIVE_RE = re.compile(r"Llega a .*? a la[s]? (\d{1,2}:\d{2})", re.IGNORECASE)
-STOPS_RE = re.compile(r"(\d+)\s+escala")
+STOPS_RE = re.compile(r"(\d+)\s+escalas?\b", re.IGNORECASE)
+DIRECTO_RE = re.compile(r"\b(?:directos?|sin escalas?)\b", re.IGNORECASE)
+
+
+def _escalas(texto: str) -> int | None:
+    m = STOPS_RE.search(texto)
+    if m:
+        return int(m[1])
+    return 0 if DIRECTO_RE.search(texto) else None
 
 
 # --- codificacion del parametro tfs (protobuf a mano, sin dependencias) -----
@@ -129,11 +137,8 @@ def _bloqueada(html: str) -> bool:
     return bool(VERIFICACION.search(html))
 
 
-# Hasta cuando no se le pregunta a Google, en el reloj del proceso. Es de
-# modulo y no del provider a proposito: un barrido levanta un provider nuevo
-# por cada busqueda guardada, y con la cuenta en el objeto la primera se comia
-# el muro, paraba... y la siguiente empezaba de cero a darse contra la misma
-# pared. El castigo es de Google, y Google es uno para todo el proceso.
+# El reloj monotónico cubre este proceso aunque no se pueda escribir la
+# caché. Los demás pasos del barrido leen la fecha de reanudación del disco.
 _MURO_HASTA = 0.0
 
 # Lo ya preguntado en este proceso. Tambien de modulo: el barrido levanta un
@@ -154,12 +159,13 @@ def _clave(recuerdo: tuple) -> str:
 
 def _castigo_activo() -> float:
     """Segundos que faltan del descanso, o 0 si se puede preguntar."""
-    return max(0.0, _MURO_HASTA - time.monotonic())
+    return max(cache.pausa("google"), _MURO_HASTA - time.monotonic())
 
 
 def _castigar(segundos: float) -> None:
     global _MURO_HASTA
     _MURO_HASTA = max(_MURO_HASTA, time.monotonic() + segundos)
+    cache.pausar("google", segundos)
 
 
 def _tarjetas(html: str) -> list[str]:
@@ -202,6 +208,7 @@ class GoogleFlightsProvider(FlightProvider):
             "consultas": 0,
             "tarifas": 0,
             "saltadas": 0,   # rutas que ya sabiamos vacias
+            "pausadas": 0,   # sin respuesta en caché durante un descanso
             "repetidas": 0,  # servidas de memoria
             "muros": 0,
             "incompletas": 0,  # portada, carga pendiente o formato no reconocido
@@ -239,6 +246,8 @@ class GoogleFlightsProvider(FlightProvider):
             return []
 
         queda = _castigo_activo()
+        self.bloqueado = bool(queda)
+        muros_previos = self.paginas_vacias
         if queda:
             # Otra busqueda de este mismo barrido ya se comio el muro. Insistir
             # ahora no trae ni una tarifa y alarga el castigo para las demas.
@@ -246,10 +255,8 @@ class GoogleFlightsProvider(FlightProvider):
                 "Google sigue capado (%.0f s de descanso): esta tanda se salta sus consultas",
                 queda,
             )
-            self.bloqueado = True
-            self.stats["saltadas"] += len(pairs)
-            return []
 
+        solo_cache = bool(cache.pausa("google:lectura"))
         cuaderno = rutas_vacias.cuaderno()
         max_queries = self.limite or int(self.gcfg.get("max_queries", 20))
         offers: list[FlightOffer] = []
@@ -265,8 +272,17 @@ class GoogleFlightsProvider(FlightProvider):
         for dest, out_date, in_date in pairs:
             if consultas >= max_queries:
                 break
-            if self.bloqueado:
-                break  # capados: lo que queda serian paginas vacias y mas castigo
+            if self.bloqueado or solo_cache:
+                # La pausa se aplica a la red. Una tarifa ya leída para estas
+                # fechas y este grupo sigue sirviendo aunque falle otra ruta.
+                anteriores = self._en_cache(self._recuerdo(route, dest, out_date, in_date))
+                if anteriores is None:
+                    self.stats["pausadas"] += 1
+                else:
+                    consultas += 1
+                    self.stats["incompletas"] += int(self.incompleta)
+                    offers.extend(anteriores)
+                continue
             # Una ruta que lleva barridos sin dar un precio se mira, pero una
             # vez: lo justo para enterarnos el dia que exista.
             if blancos.get(dest, 0) >= self._sondas_vacias() or (
@@ -278,6 +294,7 @@ class GoogleFlightsProvider(FlightProvider):
             sondas[dest] = sondas.get(dest, 0) + 1
             consultas += 1
             self.incompleta = False
+            repetidas = self.stats["repetidas"]
             try:
                 encontradas = self._one_search(route, dest, out_date, in_date)
             except Exception as exc:  # noqa: BLE001 - una consulta fallida no tumba el scan
@@ -289,10 +306,15 @@ class GoogleFlightsProvider(FlightProvider):
                 if self.incompleta:
                     self.stats["incompletas"] += 1
             if self.incompleta:
+                # Una portada guardada en otro paso no es un fallo nuevo.
+                # Releerla nunca debe alargar el descanso de la fuente.
+                if self.stats["repetidas"] > repetidas:
+                    continue
                 fallos_seguidos += 1
                 if fallos_seguidos >= int(self.gcfg.get("tope_incompletas", 6)):
                     log.warning("Google: %d respuestas seguidas sin resultados legibles", fallos_seguidos)
-                    break
+                    solo_cache = True
+                    cache.pausar("google:lectura", float(self.gcfg.get("descanso_segundos", 600)))
                 continue
             fallos_seguidos = 0
             if encontradas:
@@ -323,12 +345,14 @@ class GoogleFlightsProvider(FlightProvider):
         )
         # Paginas vacias en cadena = nos han capado. Es importante que se vea:
         # antes parecia "no hay vuelos" cuando en realidad no nos contestaban.
-        if consultas >= 5 and self.paginas_vacias > consultas * 0.3:
+        muros = self.paginas_vacias - muros_previos
+        if consultas >= 5 and muros > consultas * 0.3:
             log.warning(
                 "Google devuelve muros en %d de %d consultas: limite de peticiones",
-                self.paginas_vacias, consultas,
+                muros, consultas,
             )
             self.bloqueado = True
+            _castigar(float(self.gcfg.get("descanso_segundos", 600)))
         return offers
 
     def _desde_tarjetas(self, html, route, dest, out_date, in_date, url, nights) -> list[FlightOffer]:
@@ -349,7 +373,6 @@ class GoogleFlightsProvider(FlightProvider):
             if not (precio and horas):
                 continue
             aero = CARD_AIRLINE_RE.search(texto)
-            escalas_m = re.search(r"(\d+)\s+escalas?", texto)
             aerolinea = _limpia_aerolinea(aero.group(1)) if aero else "Varias"
             adultos = max(1, int(self.cfg.get("adults", 1)))
             enlace_aero, etiqueta_aero = links.por_aerolinea(
@@ -369,7 +392,7 @@ class GoogleFlightsProvider(FlightProvider):
                 nights=nights,
                 price=round(float(precio.group(1).replace(".", "").replace(",", ".")), 2),
                 airline=aerolinea,
-                stops=int(escalas_m.group(1)) if escalas_m else 0,
+                stops=_escalas(texto),
                 adults=adultos,
                 deep_link=url,
                 airline_link=enlace_aero,
@@ -389,7 +412,15 @@ class GoogleFlightsProvider(FlightProvider):
         """
         params = {"tfs": tfs, "curr": "EUR", "hl": "es", "gl": "ES"}
         cabeceras = {"Cookie": CONSENT_COOKIE}
-        html = get_text(URL, params=params, headers=cabeceras, timeout=40)
+        try:
+            html = get_text(URL, params=params, headers=cabeceras, timeout=40, parar_si_limite=True)
+        except LimitePeticiones as exc:
+            self.stats["muros"] += 1
+            self.paginas_vacias += 1
+            self.bloqueado = True
+            _castigar(max(exc.espera, float(self.gcfg.get("descanso_segundos", 600))))
+            log.warning("Google Flights: %s, se suspenden las peticiones", exc)
+            return None
         if not _bloqueada(html):
             self.muros_seguidos = 0
             return html
@@ -431,11 +462,13 @@ class GoogleFlightsProvider(FlightProvider):
             self.bloqueado = True
         return None
 
-    def _one_search(self, route: Route, dest: str, out_date: date, in_date: date) -> list[FlightOffer]:
+    def _recuerdo(self, route: Route, dest: str, out_date: date, in_date: date) -> tuple:
+        return route.origin, dest, out_date, in_date, max(1, int(self.cfg.get("adults", 1)))
+
+    def _en_cache(self, recuerdo: tuple) -> list[FlightOffer] | None:
+        """None si falta la consulta. Una lista vacía puede ser una respuesta conocida."""
         # Lo mismo preguntado dos veces en el mismo barrido: dos cuentas
         # siguiendo el mismo destino el mismo finde eran dos descargas de 2,5 MB.
-        adultos = max(1, int(self.cfg.get("adults", 1)))
-        recuerdo = (route.origin, dest, out_date, in_date, adultos)
         self.incompleta = False
         if recuerdo in self.memoria:
             self.stats["repetidas"] += 1
@@ -448,16 +481,29 @@ class GoogleFlightsProvider(FlightProvider):
         # el barrido arranca `scan-flights` y despues `watch run`, minutos
         # despues y en el mismo runner.
         guardado = cache.leer(_clave(recuerdo))
-        if guardado is not None:
+        if guardado == {"incompleta": True}:
             self.stats["repetidas"] += 1
             self.ultimo_muro = False
-            if guardado == {"incompleta": True}:
-                self.incompleta = True
-                return []
-            ofertas = [FlightOffer.from_dict(d) for d in guardado]
-            self.memoria[recuerdo] = ofertas
+            self.incompleta = True
+            return []
+        if isinstance(guardado, list):
+            try:
+                ofertas = [FlightOffer.from_dict(d) for d in guardado]
+            except (TypeError, ValueError, KeyError, AttributeError):
+                return None
+            self.stats["repetidas"] += 1
+            self.ultimo_muro = False
+            if len(self.memoria) < _MEMORIA_MAX:
+                self.memoria[recuerdo] = ofertas
             return [FlightOffer.from_dict(o.to_dict()) for o in ofertas]
+        return None
 
+    def _one_search(self, route: Route, dest: str, out_date: date, in_date: date) -> list[FlightOffer]:
+        recuerdo = self._recuerdo(route, dest, out_date, in_date)
+        anteriores = self._en_cache(recuerdo)
+        if anteriores is not None:
+            return anteriores
+        adultos = recuerdo[-1]
         throttle("google", float(self.gcfg.get("min_interval_seconds", 4)))
         tfs = build_tfs(route.origin, dest, out_date.isoformat(), in_date.isoformat(), adultos)
         url = f"{URL}?tfs={tfs}&curr=EUR&hl=es&gl=ES"
@@ -487,8 +533,6 @@ class GoogleFlightsProvider(FlightProvider):
 
             airline_m = AIRLINE_RE.search(label)
             airline = _limpia_aerolinea(airline_m.group(1)) if airline_m else "Varias"
-            stops_m = STOPS_RE.search(label)
-            escalas = 0 if "directo" in label else int(stops_m.group(1)) if stops_m else 0
             # easyJet, Vueling o Transavia salen aqui pero se reservan en su
             # web: el enlace de Google sirve para mirar, no para comprar.
             enlace_aero, etiqueta_aero = links.por_aerolinea(
@@ -510,7 +554,7 @@ class GoogleFlightsProvider(FlightProvider):
                 nights=nights,
                 price=round(float(price_m.group(1).replace(".", "").replace(",", ".")), 2),
                 airline=airline,
-                stops=escalas,
+                stops=_escalas(label),
                 adults=adultos,
                 deep_link=url,
                 airline_link=enlace_aero,

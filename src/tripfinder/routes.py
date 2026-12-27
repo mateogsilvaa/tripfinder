@@ -133,7 +133,7 @@ def destinos(origen: str, cfg: Config, *, refrescar: bool = False) -> dict[str, 
     if "calendarios" in cfg.providers:
         from .providers.calendarios import paginas
 
-        for _, iata, _, _ in paginas(origen):
+        for _, iata, _, _ in paginas(origen) + paginas(origen, 2):
             salida.setdefault(iata, _mundial(iata))
 
     salida = {**salida, **_nombres_yaml(cfg, salida)}

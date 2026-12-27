@@ -12,8 +12,9 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import pytest
+import requests
 
-from tripfinder import cache, rutas_vacias
+from tripfinder import cache, rutas_vacias, util
 from tripfinder.config import Route
 from tripfinder.models import FlightOffer
 from tripfinder.providers import google_flights as gf
@@ -248,6 +249,87 @@ def test_el_castigo_lo_heredan_las_busquedas_siguientes(cuaderno):
     assert p.search(RUTA) == []
     assert p.pedidas == []
     assert p.bloqueado
+
+
+@pytest.mark.parametrize("estado", [403, 429])
+def test_un_limite_para_la_red_pero_no_pierde_los_precios_ya_conocidos(cuaderno, monkeypatch, estado):
+    p = gf.GoogleFlightsProvider({"google": {"min_interval_seconds": 0}})
+    destinos = _ventanas("FCO", 4)
+    _, ida, vuelta = destinos[2]
+    dato = _oferta("FCO", ida)
+    dato.return_date = vuelta.isoformat()
+    p._recordar(("MAD", "FCO", ida, vuelta, 1), [dato])
+    p.shortlist = destinos
+    llamadas = []
+
+    def limite(url, **kwargs):
+        llamadas.append(url)
+        r = requests.Response()
+        r.status_code = estado
+        r.headers["Retry-After"] = "1200"
+        return r
+
+    monkeypatch.setattr(util.requests, "get", limite)
+    monkeypatch.setattr(gf.time, "sleep", lambda s: pytest.fail("No debe insistir"))
+    [a] = p.search(RUTA)
+    assert len(llamadas) == 1 and p.bloqueado and p.stats["muros"] == 1
+    assert p.stats["saltadas"] == p.stats["sin_vuelos"] == 0
+    assert p.stats["pausadas"] == 2 and a.price == 99.0
+    assert cuaderno.barridos("MAD", "FCO") == 0
+    a.price = 1
+
+    # Mismo barrido en otro proceso, sin la memoria del anterior.
+    gf._MEMORIA.clear()
+    gf._MURO_HASTA = 0.0
+    assert 1150 < gf._castigo_activo() <= 1200
+    nuevo = gf.GoogleFlightsProvider({})
+    nuevo.shortlist = destinos
+    [b] = nuevo.search(RUTA)
+    assert b.price == 99.0 and b.depart_date == ida.isoformat() and nuevo.stats["repetidas"] == 1
+    pareja = gf.GoogleFlightsProvider({"adults": 2})
+    pareja.shortlist = destinos
+    assert not pareja.search(RUTA) and len(llamadas) == 1
+
+
+def test_la_pausa_por_portadas_caduca_y_no_confunde_otras_rutas_con_vacias(cuaderno, monkeypatch):
+    reloj = gf.time.time()
+    monkeypatch.setattr(gf.time, "time", lambda: reloj)
+    cfg = {"google": {"min_interval_seconds": 0, "tope_incompletas": 2, "descanso_segundos": 60}}
+    p = gf.GoogleFlightsProvider(cfg)
+    p.shortlist = _ventanas("FCO", 5)
+    monkeypatch.setattr(p, "_descargar", lambda *a: "<main>Buscar vuelos</main>")
+    assert not p.search(RUTA) and p.stats["pausadas"] == 3
+    assert not p.bloqueado and p.stats["sin_vuelos"] == 0
+
+    nuevo = _provider(lambda dest: [_oferta(dest, date.today())])
+    nuevo.shortlist = _ventanas("LIS", 1)
+    assert not nuevo.search(RUTA) and nuevo.pedidas == []
+    assert nuevo.stats["pausadas"] == 1 and cuaderno.barridos("MAD", "LIS") == 0
+    reloj += 61
+    assert nuevo.search(RUTA) and len(nuevo.pedidas) == 1
+    # Las dos portadas en disco no impiden llegar a la tercera fecha.
+    nuevos_intentos = []
+    monkeypatch.setattr(p, "_descargar", lambda *a: nuevos_intentos.append(a) or "<main>No hay vuelos</main>")
+    p.search(RUTA)
+    assert len(nuevos_intentos) == 2 and not cache.pausa("google:lectura")
+
+
+@pytest.mark.parametrize(("texto", "escalas"), [
+    ("Vuelo de Iberia", None), ("Vuelo directo de Iberia", 0), ("Sin escalas", 0),
+    ("Vuelo con 1 escala de TAP", 1), ("2 escalas", 2),
+])
+def test_google_no_presupone_un_directo_si_falta_el_dato(texto, escalas):
+    assert gf._escalas(texto) == escalas
+
+
+def test_retry_after_como_fecha_http_y_valor_ilegible(monkeypatch):
+    r = requests.Response()
+    r.status_code = 429
+    monkeypatch.setattr(util.time, "time", lambda: 100)
+    r.headers["Retry-After"] = "Thu, 01 Jan 1970 01:00:00 GMT"
+    assert util.LimitePeticiones(r).espera == 3500
+    r.headers["Retry-After"] = "sin fecha"
+    assert util.LimitePeticiones(r).espera == 0
 
 
 # -- no preguntar dos veces lo mismo --------------------------------------
