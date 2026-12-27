@@ -15,6 +15,17 @@ export function hashCorto(t) {
 }
 
 export const enlaceOk = (u) => !!u && escURL(u) !== "#";
+// Dos billetes pueden ser de la misma compañía. Las escalas propias son
+// cuatro compras y los favoritos antiguos solo conservan el prefijo del id.
+export const dosBilletes = (o) =>
+  !o.via && o.provider !== "escala" && !String(o.id || "").startsWith("escala-") &&
+  enlaceOk(o.deep_link_back) && enlaceOk(o.deep_link) && o.deep_link !== o.deep_link_back;
+
+export function textoEscalas(o) {
+  if (o.stops === null) return "escalas por confirmar";
+  return o.stops ? `${o.stops} escala${o.stops === 1 ? "" : "s"}` : "directo";
+}
+
 export const pidVuelo = (o) => `v-${o.id}`.slice(0, 120);
 export const pidCombo = (o, c) => `v-${o.id}-c-${hashCorto(c.url || c.name)}`.slice(0, 120);
 
@@ -36,7 +47,7 @@ export function propuestaDeVuelo(o, stay = null) {
     vuelta: o.return_date || "",
     precio: (Number(o.price) || 0) / pax,
     compania: o.airline_back && o.airline_back !== o.airline ? `${o.airline} + ${o.airline_back}` : o.airline || "",
-    horario: [ida && `ida ${ida}`, vuelta && `vuelta ${vuelta}`, o.stops ? `${o.stops} escala${o.stops === 1 ? "" : "s"}` : "directo"]
+    horario: [ida && `ida ${ida}`, vuelta && `vuelta ${vuelta}`, textoEscalas(o)]
       .filter(Boolean)
       .join(" · "),
     url: o.airline_link || o.deep_link || "",

@@ -41,6 +41,7 @@ import { deltaHTML, favBtn, sincronizarFavs, wireFavs } from "./favoritos.js";
 import { HISTORIA, cargarHistoria, historiaHTML, minimoHTML } from "./historia.js";
 import { cargarCamasHechas, conCama, openStays } from "./alojamiento.js";
 import { banderaDe, isoDe } from "./paises.js";
+import { dosBilletes, textoEscalas } from "./propuesta-vuelo.js";
 
 export let OFFERS = [];
 /* El día del levantamiento, para el rótulo del chollo. No es la fecha del
@@ -645,7 +646,7 @@ const horasMin = (m) => (m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60
 function escalas(o) {
   if (o.hidden_city) return `te bajas en la escala (billete a ${esc(o.hidden_city_ticket_to)})`;
   if (o.via) return `escala propia en ${esc(o.via_name || o.via)}`;
-  return o.stops ? `${o.stops} escala${o.stops > 1 ? "s" : ""}` : "directo";
+  return textoEscalas(o);
 }
 
 /* ESCALA PROPIA: dos billetes por cada lado. Se dice antes que nada, igual
@@ -708,6 +709,11 @@ function altsHTML(o) {
       const gente = Math.max(1, Number(a.adults) || pax(o));
       const uno = Number(a.price_per_person) || a.price / gente;
       const cifra = gente > 1 ? `${fmtEUR(a.price)} (${Math.round(uno)} €/p)` : fmtEUR(a.price);
+      if (dosBilletes(a)) {
+        return `<a href="${escURL(a.deep_link)}" target="_blank" rel="noopener">ida con ${esc(a.airline)}</a> +
+          <a href="${escURL(a.deep_link_back)}" target="_blank" rel="noopener">vuelta con ${esc(a.airline_back || a.airline)}</a>
+          ${cifra}${a.depart_time ? ` (sale ${esc(a.depart_time)})` : ""}`;
+      }
       return `<a href="${escURL(a.deep_link)}" target="_blank" rel="noopener">${esc(
         a.airline
       )} ${cifra}${a.depart_time ? ` (sale ${esc(a.depart_time)})` : ""}</a>`;
@@ -794,9 +800,9 @@ function heroTicket(o, compartido = false) {
         <div class="actions">
           ${compartirPrincipalHTML(o)}
           ${
-            mixto(o) && o.deep_link_back && !o.via
+            dosBilletes(o)
               ? `<a class="btn ghost" href="${escURL(o.deep_link)}" target="_blank" rel="noopener">Ida con ${esc(o.airline)}</a>
-                 <a class="btn ghost" href="${escURL(o.deep_link_back)}" target="_blank" rel="noopener">Vuelta con ${esc(o.airline_back)}</a>`
+                 <a class="btn ghost" href="${escURL(o.deep_link_back)}" target="_blank" rel="noopener">Vuelta con ${esc(o.airline_back || o.airline)}</a>`
               : `<a class="btn ghost" href="${escURL(o.deep_link)}" target="_blank" rel="noopener">Ver vuelo</a>`
           }
           ${
@@ -931,7 +937,7 @@ function detalleHTML(o) {
   const nota = [
     escalas(o),
     companias(o),
-    mixto(o) && !o.via ? "dos billetes: la ida y la vuelta se compran por separado" : "",
+    dosBilletes(o) ? "dos billetes: la ida y la vuelta se compran por separado" : "",
     o.useful_hours ? `${Math.round(o.useful_hours)} h de viaje real · ${o.price_per_hour} €/h` : "",
   ].filter(Boolean);
   return `
@@ -947,9 +953,9 @@ function detalleHTML(o) {
     ${altsHTML(o)}
     <div class="det-acciones">
       ${
-        mixto(o) && o.deep_link_back && !o.via
+        dosBilletes(o)
           ? `<a class="btn primary det-ver" href="${escURL(o.deep_link)}" target="_blank" rel="noopener">Ida con ${esc(o.airline)}</a>
-             <a class="btn primary det-ver" href="${escURL(o.deep_link_back)}" target="_blank" rel="noopener">Vuelta con ${esc(o.airline_back)}</a>`
+             <a class="btn primary det-ver" href="${escURL(o.deep_link_back)}" target="_blank" rel="noopener">Vuelta con ${esc(o.airline_back || o.airline)}</a>`
           : `<a class="btn primary det-ver" href="${escURL(o.deep_link)}" target="_blank" rel="noopener">${
               o.via ? "Primer vuelo" : "Ver vuelo"
             }</a>`

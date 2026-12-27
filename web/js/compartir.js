@@ -191,7 +191,8 @@ const deB64 = (b64) =>
 export function enlaceDe(o) {
   const base = `${location.origin}${location.pathname.replace(/[^/]*$/, "")}`;
   const datos = Object.fromEntries(
-    CAMPOS_ENLACE.filter((k) => o[k] !== undefined && o[k] !== null && o[k] !== "" && o[k] !== false).map((k) => [k, o[k]])
+    CAMPOS_ENLACE.filter((k) => o[k] !== undefined && (o[k] !== null || k === "stops") && o[k] !== "" && o[k] !== false)
+      .map((k) => [k, o[k]])
   );
   let v = "";
   try {

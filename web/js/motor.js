@@ -81,8 +81,8 @@ export function pasaLosFiltros(o, r, tope) {
     if (noches < r.noches[0] || noches > r.noches[1]) return false;
   }
   if (r.finde && !o.weekend) return false;
-  // `stops` puede no venir en ofertas viejas: sin el dato no se descarta nada.
-  if (r.directo === true && Number(o.stops || 0) > 0) return false;
+  // El tablón compacto omite el cero. Un null explícito indica que no se sabe.
+  if (r.directo === true && (o.stops === null || Number(o.stops || 0) > 0)) return false;
   if (r.lejos === true && !o.long_haul) return false;
   if (r.lejos === false && o.long_haul) return false;
   if (r.madrugar === false && esDeMadrugada(o)) return false;
@@ -285,7 +285,7 @@ export function porque(o, r, tope) {
   }
   if (r.madrugar === false && !esDeMadrugada(o)) motivos.push("no hay que madrugar");
   if (r.finde && o.weekend) motivos.push("cae en finde");
-  if (r.directo === true && Number(o.stops || 0) === 0) motivos.push("es directo");
+  if (r.directo === true && o.stops !== null && Number(o.stops || 0) === 0) motivos.push("es directo");
   if (r.prioridad === "cunda" && Number(o.useful_hours) >= 40) {
     motivos.push(`te deja ${Math.round(Number(o.useful_hours))} h allí`);
   }

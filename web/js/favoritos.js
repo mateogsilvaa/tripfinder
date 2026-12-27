@@ -4,6 +4,7 @@ import { SEARCH_OFFERS, esc, escURL, fetchJSON, fmtDate } from "./base.js";
 import { conGrupo, pax, porPersona } from "./precios.js";
 import { esMio } from "./disparador.js";
 import { wireCompartir } from "./compartir.js";
+import { dosBilletes } from "./propuesta-vuelo.js";
 import { OFFERS } from "./ofertas.js";
 import { openStays } from "./alojamiento.js";
 import { refrescarObservacion } from "./insignias.js";
@@ -58,6 +59,7 @@ function favResumen(o) {
     // Ida con una compañía y vuelta con otra: las dos, y la web de cada una.
     airline_back: o.airline_back && o.airline_back !== o.airline ? o.airline_back : "",
     deep_link_back: o.deep_link_back || "",
+    ...(o.stops !== undefined ? { stops: o.stops } : {}),
     adults: pax(o),
     deep_link: o.deep_link || "",
     airline_link: o.airline_link || "",
@@ -497,7 +499,7 @@ function favFila(f) {
       <span class="favacc">
         ${
           enlace
-            ? f.airline_back && f.deep_link_back
+            ? dosBilletes(f)
               ? `<a class="btn ghost small" href="${escURL(enlace)}" target="_blank" rel="noopener">Ida</a>
                  <a class="btn ghost small" href="${escURL(f.deep_link_back)}" target="_blank" rel="noopener">Vuelta</a>`
               : `<a class="btn ghost small" href="${escURL(enlace)}" target="_blank" rel="noopener">Ver vuelo</a>`
