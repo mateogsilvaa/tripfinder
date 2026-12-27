@@ -227,6 +227,10 @@ def _norm(texto: str) -> str:
 # nombre del municipio). Van a IATA directamente: es lo unico que no se presta
 # a interpretaciones.
 ALIAS: dict[str, str] = {
+    "santiago de compostela": "SCQ", "asturias": "OVD", "oviedo": "OVD",
+    "mallorca": "PMI", "palma de mallorca": "PMI",
+    "las palmas": "LPA", "las palmas de gran canaria": "LPA",
+    "tenerife norte": "TFN", "tenerife sur": "TFS",
     "gatwick": "LGW", "londres gatwick": "LGW", "london gatwick": "LGW",
     "luton": "LTN", "londres luton": "LTN", "london luton": "LTN",
     "stansted": "STN", "londres stansted": "STN", "heathrow": "LHR", "londres heathrow": "LHR",
@@ -271,15 +275,15 @@ CONTINENTES: dict[str, tuple[str, ...]] = {
 }
 
 
-def _hubs_del_continente(continentes: tuple[str, ...], cfg: Config) -> list[tuple[str, str, str]]:
+def _hubs_del_continente(
+    continentes: tuple[str, ...], cfg: Config, con_calendario: frozenset[str],
+) -> list[tuple[str, str, str]]:
     """Los aeropuertos que merece la pena mirar de un continente entero.
 
-    Asia tiene 956 aeropuertos en el listado: preguntarlos todos no es una
-    busqueda, es un castigo. Se usan los que ya estan elegidos a mano en el
-    YAML (`long_haul.destinations` y `city_names`), que son justamente los
-    grandes, y se filtran por continente.
+    Filtra por continente los destinos configurados en el YAML y los de las
+    páginas de las aerolíneas que salen de este origen.
     """
-    candidatos = list(cfg.long_haul.get("destinations", []) or []) + list(cfg.city_names)
+    candidatos = set(cfg.long_haul.get("destinations", []) or []) | set(cfg.city_names) | con_calendario
     salida: list[tuple[str, str, str]] = []
     vistos = set()
     for a in _airport_directory():
@@ -299,11 +303,13 @@ def _hubs_del_continente(continentes: tuple[str, ...], cfg: Config) -> list[tupl
     return salida
 
 
-def resolve_many(texto: str, cfg: Config) -> list[tuple[str, str, str]]:
+def resolve_many(
+    texto: str, cfg: Config, *, con_calendario: frozenset[str] = frozenset(),
+) -> list[tuple[str, str, str]]:
     """Como resolve_destination pero admite un pais entero.
 
-    Escribir "Alemania" antes reventaba la busqueda; ahora devuelve todos los
-    aeropuertos de ese pais y se buscan todos.
+    Para un país o una región incluye una selección de aeropuertos y todas
+    las rutas conocidas de los calendarios que correspondan a esa zona.
     """
     objetivo = _norm(texto)
     # Una ciudad puede ofrecer varias rutas. Si se indicó un aeropuerto,
@@ -312,6 +318,13 @@ def resolve_many(texto: str, cfg: Config) -> list[tuple[str, str, str]]:
         return [(iata, "Londres", "Reino Unido") for iata in ("LGW", "LTN", "STN", "LHR", "LCY", "SEN")]
     if objetivo in ("milan", "mil"):
         return [(iata, "Milán", "Italia") for iata in ("MXP", "LIN", "BGY")]
+
+    def acotar(zona: list[tuple[str, str, str]], limite: int) -> list[tuple[str, str, str]]:
+        # Mantener los destinos habituales y añadir solo las rutas que la compañía
+        # publica desde este origen para este grupo. Tánger quedaba fuera en Marruecos.
+        conocidos = set(cfg.long_haul.get("destinations", []) or []) | set(cfg.city_names)
+        zona.sort(key=lambda a: a[0] not in conocidos)
+        return zona[:limite] + [a for a in zona[limite:] if a[0] in con_calendario]
 
     # Una region —"los Balcanes", "los nordicos"— es un puñado de paises que se
     # viajan juntos. Va ANTES que el pais: ninguna region se llama como un pais,
@@ -332,15 +345,13 @@ def resolve_many(texto: str, cfg: Config) -> list[tuple[str, str, str]]:
         if salida:
             # Los elegidos a mano delante, como en el caso del pais: sin esto,
             # "los Balcanes" se gastaria las doce consultas en islas griegas.
-            conocidos = set(cfg.long_haul.get("destinations", []) or []) | set(cfg.city_names)
-            salida.sort(key=lambda a: a[0] not in conocidos)
             log.info("'%s' es una region: %d aeropuertos de %d paises",
                      texto, len(salida), len(de_region))
-            return salida[:14]
+            return acotar(salida, 14)
 
     # Un continente entero: solo sus hubs, o la busqueda no termina nunca.
     if objetivo in CONTINENTES:
-        hubs = _hubs_del_continente(CONTINENTES[objetivo], cfg)
+        hubs = _hubs_del_continente(CONTINENTES[objetivo], cfg, con_calendario)
         if hubs:
             log.info("'%s' es un continente: %d hubs", texto, len(hubs))
             return hubs
@@ -364,10 +375,8 @@ def resolve_many(texto: str, cfg: Config) -> list[tuple[str, str, str]]:
         # Ordenar importa: sin esto, "Japon" devolvia Akita, Tokunoshima y
         # Amami —los doce primeros por codigo— y ni rastro de Tokio. Van
         # delante los que estan elegidos a mano en el YAML.
-        conocidos = set(cfg.long_haul.get("destinations", []) or []) | set(cfg.city_names)
-        paises.sort(key=lambda a: a[0] not in conocidos)
         log.info("'%s' es un pais: %d aeropuertos", texto, len(paises))
-        return paises[:12]
+        return acotar(paises, 12)
     return [resolve_destination(texto, cfg)]
 
 
@@ -740,9 +749,15 @@ def run_search(req: SearchRequest, cfg: Config, history: dict, max_queries: int 
     Pisa, Bucarest o Milan mas baratos: no es que se descartaran, es que no se
     llegaban a mirar.
     """
-    # Sin destino se busca a todas partes: "un finde donde sea, por menos de X".
+    # Un país se puede pedir como destino o como filtro dentro de «donde sea».
+    con_calendario = frozenset()
+    admite_calendario = not req.horas or req.adults == 2
+    if (req.destination.strip() or req.solo) and "calendarios" in cfg.providers and admite_calendario:
+        from .providers.calendarios import paginas
+
+        con_calendario = frozenset(d for _, d, _, _ in paginas(req.origin, req.adults))
     if req.destination.strip():
-        encontrados_dest = resolve_many(req.destination, cfg)
+        encontrados_dest = resolve_many(req.destination, cfg, con_calendario=con_calendario)
         destinos: Any = [d[0] for d in encontrados_dest]
         iata = destinos[0] if len(destinos) == 1 else ""
         ciudad, pais = (encontrados_dest[0][1], encontrados_dest[0][2]) if iata else ("", "")
@@ -871,12 +886,14 @@ def run_search(req: SearchRequest, cfg: Config, history: dict, max_queries: int 
     # Solo easyJet publica horas de ambos trayectos en el calendario y
     # sus tarifas corresponden a una reserva de dos personas.
     sueltos = list(getattr(wizz, "sueltos", []))
-    if calendarios and universo and (not req.horas or req.adults == 2):
+    if calendarios and universo and admite_calendario:
         try:
             # El presupuesto de Seguimientos limita peticiones, no fechas
             # incluidas en una página que ya hemos descargado.
             calendario = _fechas_de_calendario(req, ventanas, completo=True)
-            for oferta in calendarios.buscar_fechas(route, list(universo), calendario):
+            # Evitar que aeropuertos sin página cuenten para la rotación de rutas.
+            objetivos = [d for d in universo if d in con_calendario] or list(universo)
+            for oferta in calendarios.buscar_fechas(route, objetivos, calendario):
                 anotar(oferta)
             sueltos.extend(calendarios.sueltos)
             resultado.errors.extend(calendarios.errores)

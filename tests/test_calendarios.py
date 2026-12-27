@@ -421,6 +421,69 @@ def test_londres_incluye_luton_y_gatwick_sin_cambiar_el_aeropuerto_de_vuelta(pro
     assert search.resolve_destination("Milán Malpensa", cfg)[0] == "MXP"
 
 
+@pytest.mark.parametrize("zona", ["Marruecos", "El Magreb", "África"])
+def test_buscar_y_seguir_zona_no_recortan_la_ruta_con_precio(zona, proveedor, monkeypatch):
+    # Tánger queda fuera de las 12 primeras ciudades del país y de las 14 de la región.
+    codigos = ["AGA", "AHU", "BEM", "UAR", "VIL", "ERH", "ESU", "FEZ",
+               "OZZ", "OUD", "RBA", "TTU", "TTA", "OZG", "TNG"]
+    directorio = [{"code": i, "city": {"name": i}, "country": {"name": "Marruecos"}, "cont": "África"}
+                  for i in codigos]
+    monkeypatch.setattr(search, "_airport_directory", lambda: directorio)
+    monkeypatch.setattr(duraciones, "guardar", lambda: None)
+    paginas = iter([
+        pagina(tarifa(vuelta=None, cia="G9", hasta="TNG", precio=20), tenant="g9"),
+        pagina(tarifa("2027-02-21", None, "G9", "TNG", "MAD", 20.81), tenant="g9"),
+    ])
+    llamadas = []
+
+    def recibir(url, **kwargs):
+        llamadas.append(url)
+        return next(paginas)
+
+    monkeypatch.setattr(c, "get_text", recibir)
+    cfg = Config(raw={"providers": ["calendarios"], "city_names": {"AGA": ["Agadir", "Marruecos"]}})
+    req = search.SearchRequest(destination=zona, adults=1, depart="2027-02-18", return_date="2027-02-21")
+    [oferta] = search.run_search(req, cfg, {}).offers
+    assert (oferta.destination, oferta.price) == ("TNG", 40.81)
+    w = watch.Watch(id="zona", destination=zona, adults=1, depart=req.depart, return_date=req.return_date)
+    assert watch.revisar(w, cfg, {})[1].best_price == 40.81
+    assert not search.run_search(replace(req, sin="TNG"), cfg, {}).offers
+    assert not search.run_search(replace(req, adults=2), cfg, {}).offers
+    assert len(llamadas) == 2
+
+
+def test_solo_italia_cuenta_las_cuatro_rutas_desde_bilbao_y_respeta_exclusiones(monkeypatch):
+    italianos = ["VCE", "FLR", "NAP", "BRI", "MXP", "FCO", "BGY", "BLQ", "LIN", "PSA", "CTA"]
+    monkeypatch.setattr(search.rutas, "destinos", lambda *args: dict.fromkeys(italianos, ("", "Italia")))
+    monkeypatch.setattr(duraciones, "guardar", lambda: None)
+    consultadas = set()
+
+    def pedir(self, url, cia, origen, destino, solo_ida):
+        if origen == "BIO":
+            consultadas.add(destino)
+        return []
+
+    monkeypatch.setattr(c.CalendariosProvider, "_pedir", pedir)
+    cfg = Config(raw={"providers": ["calendarios"]})
+    req = search.SearchRequest(origin="BIO", destination="", adults=1, solo="".join(italianos),
+                               depart="2027-04-03", return_date="2027-04-06")
+    search.run_search(req, cfg, {})
+    assert consultadas == {"VCE", "FLR", "NAP", "BRI"}
+    consultadas.clear()
+    search.run_search(replace(req, sin="VCE"), cfg, {})
+    assert consultadas == {"FLR", "NAP", "BRI"}
+
+
+def test_nombres_en_espanol_de_las_rutas_nuevas():
+    cfg = Config(raw={})
+    for texto, codigo in [
+        ("Santiago de Compostela", "SCQ"), ("Asturias", "OVD"), ("Oviedo", "OVD"),
+        ("Palma de Mallorca", "PMI"), ("Mallorca", "PMI"), ("Las Palmas de Gran Canaria", "LPA"),
+        ("Tenerife Sur", "TFS"), ("Tenerife Norte", "TFN"),
+    ]:
+        assert search.resolve_destination(texto, cfg)[0] == codigo
+
+
 def test_seguir_encuentra_el_finde_que_queda_fuera_de_las_doce_sondas(proveedor, monkeypatch):
     class Hoy(date):
         @classmethod
