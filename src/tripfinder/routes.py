@@ -130,6 +130,11 @@ def destinos(origen: str, cfg: Config, *, refrescar: bool = False) -> dict[str, 
     # aparecen preguntando a Google.
     for iata, (ciudad, pais) in cfg.city_names.items():
         salida.setdefault(iata, (ciudad, pais))
+    if "calendarios" in cfg.providers:
+        from .providers.calendarios import paginas
+
+        for _, iata, _, _ in paginas(origen):
+            salida.setdefault(iata, _mundial(iata))
 
     salida = {**salida, **_nombres_yaml(cfg, salida)}
     salida.pop(origen, None)

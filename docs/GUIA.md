@@ -343,6 +343,23 @@ lo contrario: **"quiero ir a Roma un finde por menos de 120 €, avisame cuando 
 pueda"**. Recorre fin de semana a fin de semana hasta 12 meses vista y guarda el
 resultado en la web.
 
+Además de Ryanair, Wizz Air y el contraste con Google Flights, el proveedor
+`calendarios` consulta las páginas de rutas de [TAP](https://www.flytap.com/es_es/vuelos-desde-madrid-a-lisboa),
+[AEGEAN](https://flights.aegeanair.com/es/vuelos-desde-madrid-a-atenas),
+[airBaltic](https://www.airbaltic.com/en/flight-deals/flights-from-madrid-to-riga)
+y [Royal Air Maroc](https://www.royalairmaroc.com/es_es/vuelos-desde-madrid-a-casablanca).
+Usa tarifas en euros para una persona observadas en las últimas 48 horas. Son orientativas.
+Si pides una franja horaria o viajas en grupo, se descartan las tarifas de calendario que
+no permiten comprobar esa condición. Un horario o una escala sin publicar queda pendiente
+de confirmar en la aerolínea.
+
+Los viajes mixtos combinan dos tramos que se venden por separado, con los mismos
+aeropuertos, moneda y número de viajeros. En el tablón aparecen si ahorran al menos 3 €
+frente a ir y volver con la misma compañía o si no se ha encontrado esa pareja de vuelos.
+Si pides un horario concreto, el buscador también comprueba combinaciones que cuestan más
+pero pueden encajar mejor. El límite `search.meses_mixtos` controla cuántos pares de ruta y
+mes se consultan en Ryanair para completar tramos sueltos.
+
 Acepta el codigo IATA, una ciudad, **un pais entero** ("Alemania") o **un continente**
 ("Asia", "America"). Para un continente no se preguntan los 956 aeropuertos que tiene
 Asia en el listado: se usan los hubs que ya estan elegidos a mano en `long_haul.destinations`

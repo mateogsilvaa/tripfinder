@@ -28,6 +28,8 @@ class Leg:
     destination_country: str = ""
     origin_name: str = ""
     deep_link: str = ""
+    found_at: str = field(default_factory=_now)
+    adults: int = 1
 
 
 @dataclass
@@ -61,7 +63,7 @@ class FlightOffer:
     arrive_time: str = ""  # HH:MM de llegada al destino
     return_time: str = ""  # HH:MM de salida del vuelo de vuelta
     return_arrive_time: str = ""  # HH:MM de llegada de vuelta a casa
-    stops: int = 0  # 0 = directo
+    stops: int | None = 0  # 0 = directo, None = la fuente no especifica las escalas
     # Skiplagging: el billete va mas lejos y te bajas en la escala
     long_haul: bool = False  # otro continente, se enseña en su propia seccion
     hidden_city: bool = False

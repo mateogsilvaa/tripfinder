@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import re
 import unicodedata
+from calendar import monthrange
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from typing import Any
@@ -524,6 +525,33 @@ def dias_de_la_semana(texto: str) -> tuple[int, int] | None:
     return (int(m.group(1)), int(m.group(2))) if m else None
 
 
+def _fechas_de_calendario(req: SearchRequest, ventanas: list[tuple[date, date]]) -> list[tuple[date, date]]:
+    """Aprovecha todos los días de los meses ya pedidos a un calendario.
+
+    Ryanair y Google pagan una consulta por pareja de fechas. Un calendario
+    entrega todo el mes de una vez: muestrear solo el día 1 y el 15 perdía
+    las demás salidas y todas las duraciones salvo la mínima.
+    """
+    if not ventanas or req.depart or req.par_de_dias or req.weekend_only:
+        return ventanas
+    meses = {(f.year, f.month) for par in ventanas for f in par}
+    desde = ventanas[0][0]
+    hasta = _fecha(req.hasta) or date.today() + timedelta(days=int(req.months * 30.4))
+    opciones = []
+    for anio, mes in sorted(meses):
+        primero = date(anio, mes, 1)
+        ultimo = date(anio, mes, monthrange(anio, mes)[1])
+        ida = max(desde, primero)
+        while ida <= min(hasta, ultimo):
+            maximo = min(req.nights_max, (hasta - ida).days)
+            for n in range(max(1, req.nights_min), maximo + 1):
+                vuelta = ida + timedelta(days=n)
+                if (vuelta.year, vuelta.month) in meses:
+                    opciones.append((ida, vuelta))
+            ida += timedelta(days=1)
+    return opciones
+
+
 def _candidate_trips(req: SearchRequest, weekend_cfg: dict) -> list[tuple[date, date]]:
     """Fechas a probar: los findes del horizonte, o el dia 1 y 15 de cada mes."""
     hoy = date.today()
@@ -596,7 +624,7 @@ def _en_sus_dias(o: FlightOffer, par: tuple[int, int]) -> bool:
 def _google_candidatas(
     universo: dict[str, tuple[str, str]],
     fechas: list[tuple[date, date]],
-    encontradas: dict[str, FlightOffer],
+    encontradas: dict,
     presupuesto: int,
     candidatas: int | None = None,
 ) -> list[tuple[str, date, date]]:
@@ -636,7 +664,10 @@ def _google_candidatas(
 
     # Lo barato primero al contrastar: mejorar una oferta de 90 EUR interesa mas
     # que mejorar una de 600 que no va a comprar nadie.
-    precios = {(o.destination, o.depart_date): o.price for o in encontradas.values()}
+    precios = {}
+    for o in encontradas.values():
+        clave = (o.destination, o.depart_date)
+        precios[clave] = min(o.price, precios.get(clave, o.price))
     contrastar.sort(key=lambda c: precios.get((c[0], c[1].isoformat()), 1e9))
 
     # Cuanto se guarda para contrastar. Con fecha fija casi todo va a descubrir:
@@ -736,14 +767,16 @@ def run_search(req: SearchRequest, cfg: Config, history: dict, max_queries: int 
     activos = build_providers(cfg.providers, search_cfg)
     ryanair = next((p for p in activos if p.name == "ryanair"), None)
     wizz = next((p for p in activos if p.name == "wizzair"), None)
+    calendarios = next((p for p in activos if p.name == "calendarios"), None)
     google = next((p for p in activos if p.name == "google_flights"), None)
 
     resultado = SearchResult(request=req, generated_at=date.today().isoformat())
-    if ryanair is None and google is None:
+    if not any((ryanair, wizz, google, calendarios)):
         resultado.errors.append("no hay ningun proveedor de vuelos disponible")
         return resultado
 
     fechas = _candidate_trips(req, weekend_cfg)[:max_queries]
+    calendario = _fechas_de_calendario(req, fechas) if wizz or calendarios else []
     log.info(
         "Busqueda %s: %d ventanas y %d destinos posibles, hasta %s",
         iata or "cualquier destino",
@@ -752,15 +785,31 @@ def run_search(req: SearchRequest, cfg: Config, history: dict, max_queries: int 
         fechas[-1][0] if fechas else "?",
     )
 
-    encontradas: dict[str, FlightOffer] = {}
+    encontradas: dict[tuple, FlightOffer] = {}
 
     def anotar(oferta: FlightOffer) -> None:
+        if nombres_dest and oferta.destination not in nombres_dest:
+            return
+        if req.depart and (oferta.depart_date != req.depart or (
+            req.return_date and oferta.return_date != req.return_date
+        )):
+            return
+        if not req.depart and ((req.desde and oferta.depart_date < req.desde) or (
+            req.hasta and (oferta.return_date or oferta.depart_date) > req.hasta
+        )):
+            return
         n, pa = universo.get(oferta.destination, (ciudad, pais))
         oferta.destination_name = oferta.destination_name or n or oferta.destination
         oferta.destination_country = oferta.destination_country or pa
-        anterior = encontradas.get(oferta.id)
+        # El id publico sirve para seguir un precio a lo largo del tiempo,
+        # pero no distingue horarios, aerolineas de Google ni dias de vuelta.
+        # Se elige la ganadora DESPUES de aplicar las preferencias del viajero.
+        clave = (oferta.id, oferta.return_date, oferta.airline, oferta.airline_back,
+                 oferta.depart_time, oferta.arrive_time, oferta.return_time,
+                 oferta.return_arrive_time, oferta.stops)
+        anterior = encontradas.get(clave)
         if anterior is None or oferta.price < anterior.price:
-            encontradas[oferta.id] = oferta
+            encontradas[clave] = oferta
 
     # -- 1. Ryanair -------------------------------------------------------
     if ryanair is not None:
@@ -771,10 +820,10 @@ def run_search(req: SearchRequest, cfg: Config, history: dict, max_queries: int 
                 "outboundDepartureDateTo": salida.isoformat(),
                 "inboundDepartureDateFrom": regreso.isoformat(),
                 "inboundDepartureDateTo": regreso.isoformat(),
-                "durationFrom": req.nights_min,
-                "durationTo": max(req.nights_min, req.nights_max),
+                "durationFrom": (regreso - salida).days,
+                "durationTo": (regreso - salida).days + 1,
             }
-            if req.weekend_only:
+            if req.weekend_only and not req.depart and not req.par_de_dias and not req.horas:
                 params.update(
                     outboundDepartureTimeFrom=weekend_cfg.get("outbound_after", "15:00"),
                     outboundDepartureTimeTo=weekend_cfg.get("outbound_before", "22:00"),
@@ -789,19 +838,31 @@ def run_search(req: SearchRequest, cfg: Config, history: dict, max_queries: int 
             except Exception as exc:  # noqa: BLE001 - una ventana fallida no tumba la busqueda
                 log.warning("Busqueda %s %s: %s", iata, salida, exc)
                 resultado.errors.append(f"{salida}: {exc}")
-    else:
-        resultado.errors.append("ryanair no disponible")
+        resultado.errors.extend(getattr(ryanair, "errores", ()))
 
     # -- 2. Wizz Air ------------------------------------------------------
     # Es la que vuela a Bucarest, Sofia, Tirana o Cluj desde Madrid: justo los
     # destinos que no aparecian por ningun lado.
     if wizz is not None:
         try:
-            for oferta in wizz.buscar_fechas(route, list(nombres_dest), fechas):
+            for oferta in wizz.buscar_fechas(route, list(nombres_dest), calendario):
                 anotar(oferta)
+            resultado.errors.extend(getattr(wizz, "errores", []))
         except Exception as exc:  # noqa: BLE001
             log.warning("Busqueda: Wizz fallo (%s)", exc)
             resultado.errors.append(f"wizzair: {exc}")
+
+    # Los calendarios publican precios para una persona sin horarios, de modo
+    # que no son una confirmación de una franja concreta.
+    sueltos = list(getattr(wizz, "sueltos", []))
+    if calendarios and universo and not req.horas:
+        try:
+            for oferta in calendarios.buscar_fechas(route, list(universo), calendario):
+                anotar(oferta)
+            sueltos.extend(calendarios.sueltos)
+            resultado.errors.extend(calendarios.errores)
+        except Exception as exc:  # noqa: BLE001
+            resultado.errors.append(f"calendarios: {exc}")
 
     # -- 3. Google Flights -------------------------------------------------
     # Aqui salen Iberia, Vueling, ITA, Lufthansa, Tarom, Aer Lingus... todo lo
@@ -823,22 +884,27 @@ def run_search(req: SearchRequest, cfg: Config, history: dict, max_queries: int 
             resultado.errors.append(f"google: {exc}")
         if getattr(google, "bloqueado", False):
             resultado.errors.append("Google devolvio paginas vacias: puede faltar alguna aerolinea")
+        elif any(getattr(google, "stats", {}).get(k) for k in ("incompletas", "errores")):
+            resultado.errors.append("Google Flights no pudo leer todas las tarifas. La cobertura es parcial.")
 
     ofertas = list(encontradas.values())
-    # IDA CON UNA COMPAÑÍA Y VUELTA CON OTRA, también aquí y no solo en el
-    # barrido: las mitades de Ryanair y Wizz que ya han llegado se cruzan, y
-    # si la mezcla sale más barata que lo mejor de una sola compañía para ese
-    # mismo viaje, entra como una oferta más (`mixtos.py`). No pregunta nada
-    # nuevo. Con fechas exactas, solo esas noches.
-    from .mixtos import mezclar
+    from .mixtos import completar_ryanair, mezclar
 
-    if req.depart and req.return_date:
-        n = (date.fromisoformat(req.return_date) - date.fromisoformat(req.depart)).days
+    if fechas and (req.depart or req.par_de_dias or req.weekend_only):
+        n = (fechas[0][1] - fechas[0][0]).days
         noches = (n, n)
     else:
         noches = (req.nights_min, req.nights_max)
-    for mixta in mezclar(ofertas, *noches):
-        if req.return_date and mixta.return_date != req.return_date:
+    if ryanair:
+        cfg_mixtos = {**search_cfg, "nights_min": noches[0], "nights_max": noches[1]}
+        sueltos += completar_ryanair(ofertas, sueltos, req.origin, cfg_mixtos, list(nombres_dest))
+    exactas = {(a.isoformat(), b.isoformat()) for a, b in fechas}
+    for mixta in mezclar(ofertas, *noches, sueltos=sueltos, origen=req.origin, horarios=bool(req.horas)):
+        if (req.depart or req.par_de_dias or req.weekend_only) and (
+            mixta.depart_date, mixta.return_date
+        ) not in exactas:
+            continue
+        if (req.desde and mixta.depart_date < req.desde) or (req.hasta and mixta.return_date > req.hasta):
             continue
         ofertas.append(mixta)
     # La llegada de Wizz, con lo que tarda la ruta en otros directos (ver

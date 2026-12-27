@@ -25,6 +25,7 @@ import logging
 import re
 import time
 from datetime import date
+from html import unescape
 
 from .. import cache, rutas_vacias
 from ..config import Route
@@ -39,13 +40,20 @@ URL = "https://www.google.com/travel/flights"
 # Consentimiento no personalizado. No lleva identificador de usuario.
 CONSENT_COOKIE = "SOCS=CAESEwgDEgk0ODE3Nzk3MjQaAmVzIAEaBgiA_LyaBg"
 
-LABEL_RE = re.compile(r'aria-label="([^"]{60,400})"')
-CARD_RE = re.compile(r'<li class="pIav2d"[^>]*>(.*?)</li>', re.DOTALL)
+LABEL_RE = re.compile(r'aria-label="([^"]{40,1200})"')
+CARD_RE = re.compile(r'<li\b[^>]*\bclass="[^"]*\bpIav2d\b[^"]*"[^>]*>', re.IGNORECASE)
 TAGS_RE = re.compile(r"<[^>]+>")
-CARD_PRICE_RE = re.compile(r"(\d[\d.]*)\s*€")
+CARD_PRICE_RE = re.compile(r"(\d[\d.]*(?:,\d{1,2})?)\s*(?:€|EUR\b)")
 CARD_TIME_RE = re.compile(r"(\d{1,2}:\d{2})")
 CARD_AIRLINE_RE = re.compile(r"\d{1,2}:\d{2} el \w+, \d+ \w+ ([A-Za-zÀ-ÿ][\wÀ-ÿ',.\- ]{2,40}?) \d+\s*h")
-PRICE_RE = re.compile(r"A partir de\s+([\d.]+)\s+euros")
+PRICE_RE = re.compile(r"(?:A partir de|Desde)\s+(\d[\d.]*(?:,\d{1,2})?)\s*(?:euros?|€|EUR\b)", re.IGNORECASE)
+SIN_VUELOS = re.compile(
+    r">\s*(?:No (?:se han encontrado|se encontraron|hay) vuelos\b|No hay resultados\b)", re.IGNORECASE
+)
+VERIFICACION = re.compile(
+    r'<title[^>]*>\s*(?:Verifying|Antes de (?:ir|continuar)|Before you continue)|'
+    r'unusual traffic|id="captcha-form"|Verifying your request', re.IGNORECASE
+)
 # Google alterna varias formas de nombrar la compania y antes solo se cogian
 # dos: las etiquetas de "Vuelo de X y Y" o "con X" se quedaban en "Varias", y
 # entonces easyJet o Vueling perdian su enlace de reserva propio.
@@ -57,8 +65,8 @@ OPERADO_RE = re.compile(r"\s*Operad[oa]s? por\s+[^.]+\.?$", re.IGNORECASE)
 # "Vuelo con 1 escala de British Airways" cuela el numero de escalas dentro del
 # nombre de la compania, y entonces no casa con ningun enlace de reserva.
 ESCALAS_PREFIJO_RE = re.compile(r"^\s*(?:\d+\s+)?escalas?\s+(?:de|con)\s+", re.IGNORECASE)
-TIME_RE = re.compile(r"Sale de .*? a las (\d{1,2}:\d{2})")
-ARRIVE_RE = re.compile(r"Llega a .*? a las (\d{1,2}:\d{2})")
+TIME_RE = re.compile(r"Sale de .*? a la[s]? (\d{1,2}:\d{2})", re.IGNORECASE)
+ARRIVE_RE = re.compile(r"Llega a .*? a la[s]? (\d{1,2}:\d{2})", re.IGNORECASE)
 STOPS_RE = re.compile(r"(\d+)\s+escala")
 
 
@@ -118,7 +126,7 @@ def _bloqueada(html: str) -> bool:
     """
     if len(html) < 20000:
         return True
-    return "unusual traffic" in html or "id=\"captcha-form\"" in html
+    return bool(VERIFICACION.search(html))
 
 
 # Hasta cuando no se le pregunta a Google, en el reloj del proceso. Es de
@@ -132,7 +140,7 @@ _MURO_HASTA = 0.0
 # provider por busqueda guardada, y dos cuentas que siguen el mismo destino el
 # mismo finde pedian la misma pagina de 2,5 MB dos veces. Un barrido dura media
 # hora: la respuesta de hace diez minutos sigue siendo la de ahora.
-_MEMORIA: dict[tuple, list[FlightOffer]] = {}
+_MEMORIA: dict[tuple, list[FlightOffer] | None] = {}
 # Tope por si un dia el barrido se hace mucho mas largo. Cada entrada son seis
 # ofertas: mil entradas son unos pocos MB.
 _MEMORIA_MAX = 1000
@@ -141,7 +149,7 @@ _MEMORIA_MAX = 1000
 def _clave(recuerdo: tuple) -> str:
     """La consulta, como texto, para poder buscarla en disco."""
     origen, dest, ida, vuelta, adultos = recuerdo
-    return f"google:{origen}:{dest}:{ida.isoformat()}:{vuelta.isoformat()}:{adultos}"
+    return f"google:v2:{origen}:{dest}:{ida.isoformat()}:{vuelta.isoformat()}:{adultos}"
 
 
 def _castigo_activo() -> float:
@@ -162,7 +170,7 @@ def _tarjetas(html: str) -> list[str]:
     se perdia (visto en MAD-STR, con 18 vuelos de SWISS y Lufthansa invisibles).
     Se corta por el comienzo del siguiente resultado.
     """
-    partes = html.split('<li class="pIav2d"')
+    partes = CARD_RE.split(html)
     return partes[1:] if len(partes) > 1 else []
 
 
@@ -186,6 +194,7 @@ class GoogleFlightsProvider(FlightProvider):
         # Si la ultima consulta se topo con un muro. Lo mira `search` para no
         # apuntar como "ruta sin vuelos" lo que en realidad es "no nos contestan".
         self.ultimo_muro = False
+        self.incompleta = False
         # Lo mismo preguntado dos veces en el mismo barrido —dos cuentas que
         # siguen el mismo destino, el mismo finde— vale la primera respuesta.
         self.memoria = _MEMORIA
@@ -195,6 +204,9 @@ class GoogleFlightsProvider(FlightProvider):
             "saltadas": 0,   # rutas que ya sabiamos vacias
             "repetidas": 0,  # servidas de memoria
             "muros": 0,
+            "incompletas": 0,  # portada, carga pendiente o formato no reconocido
+            "errores": 0,
+            "sin_vuelos": 0,
         }
 
     def _tope(self) -> int:
@@ -249,6 +261,7 @@ class GoogleFlightsProvider(FlightProvider):
         blancos: dict[str, int] = {}
         consultas = 0
         saltadas = 0
+        fallos_seguidos = 0
         for dest, out_date, in_date in pairs:
             if consultas >= max_queries:
                 break
@@ -264,11 +277,24 @@ class GoogleFlightsProvider(FlightProvider):
                 continue
             sondas[dest] = sondas.get(dest, 0) + 1
             consultas += 1
+            self.incompleta = False
             try:
                 encontradas = self._one_search(route, dest, out_date, in_date)
             except Exception as exc:  # noqa: BLE001 - una consulta fallida no tumba el scan
                 log.warning("Google Flights %s %s: %s", dest, out_date, exc)
+                self.stats["errores"] += 1
+                self.incompleta = True
+                encontradas = []
+            else:
+                if self.incompleta:
+                    self.stats["incompletas"] += 1
+            if self.incompleta:
+                fallos_seguidos += 1
+                if fallos_seguidos >= int(self.gcfg.get("tope_incompletas", 6)):
+                    log.warning("Google: %d respuestas seguidas sin resultados legibles", fallos_seguidos)
+                    break
                 continue
+            fallos_seguidos = 0
             if encontradas:
                 offers += encontradas
                 blancos[dest] = 0
@@ -277,6 +303,7 @@ class GoogleFlightsProvider(FlightProvider):
                 # En blanco, pero la pagina era buena: eso si es una ruta sin
                 # vuelos. Una pagina de muro no cuenta, o acabariamos apuntando
                 # media Europa como vacia el dia que nos capen.
+                self.stats["sin_vuelos"] += 1
                 blancos[dest] = blancos.get(dest, 0) + 1
 
         # Lo que ha terminado el barrido sin un solo precio, al cuaderno.
@@ -306,9 +333,17 @@ class GoogleFlightsProvider(FlightProvider):
 
     def _desde_tarjetas(self, html, route, dest, out_date, in_date, url, nights) -> list[FlightOffer]:
         """Lee el texto visible de cada resultado cuando falta la etiqueta."""
-        mejores: dict[str, FlightOffer] = {}
+        ofertas = []
         for card in _tarjetas(html):
-            texto = re.sub(r"\s+", " ", TAGS_RE.sub(" ", card)).strip()
+            # La ultima tarjeta va seguida del pie y de los scripts de la
+            # pagina. No recoger una cifra que no pertenezca a ese vuelo.
+            nivel = 1
+            for li in re.finditer(r"</?li\b[^>]*>", card):
+                nivel += -1 if li[0].startswith("</") else 1
+                if not nivel:
+                    card = card[:li.start()]
+                    break
+            texto = " ".join(unescape(TAGS_RE.sub(" ", card)).split())
             precio = CARD_PRICE_RE.search(texto)
             horas = CARD_TIME_RE.findall(texto)
             if not (precio and horas):
@@ -332,7 +367,7 @@ class GoogleFlightsProvider(FlightProvider):
                 arrive_time=(horas[1].zfill(5) if len(horas) > 1 else ""),
                 return_date=in_date.isoformat(),
                 nights=nights,
-                price=round(float(precio.group(1).replace(".", "")), 2),
+                price=round(float(precio.group(1).replace(".", "").replace(",", ".")), 2),
                 airline=aerolinea,
                 stops=int(escalas_m.group(1)) if escalas_m else 0,
                 adults=adultos,
@@ -340,11 +375,8 @@ class GoogleFlightsProvider(FlightProvider):
                 airline_link=enlace_aero,
                 airline_link_label=etiqueta_aero,
             )
-            previa = mejores.get(aerolinea)
-            if previa is None or oferta.price < previa.price:
-                mejores[aerolinea] = oferta
-        log.info("Google (texto de tarjeta) %s: %d companias", dest, len(mejores))
-        return sorted(mejores.values(), key=lambda o: o.price)[: self._tope()]
+            ofertas.append(oferta)
+        return ofertas
 
     def _descargar(self, tfs: str, dest: str, out_date: date) -> str | None:
         """La pagina de esa busqueda, o None si lo que llega es un muro.
@@ -365,6 +397,11 @@ class GoogleFlightsProvider(FlightProvider):
         self.paginas_vacias += 1
         self.stats["muros"] += 1
         self.muros_seguidos += 1
+        if VERIFICACION.search(html):
+            # Una solicitud explicita de verificacion cierra esta tanda.
+            self.bloqueado = True
+            _castigar(float(self.gcfg.get("descanso_segundos", 600)))
+            return None
         espera = min(60.0, 5.0 * (2 ** (self.muros_seguidos - 1)))
         log.warning(
             "Google %s %s: muro (%d seguido), se espera %.0f s",
@@ -399,10 +436,13 @@ class GoogleFlightsProvider(FlightProvider):
         # siguiendo el mismo destino el mismo finde eran dos descargas de 2,5 MB.
         adultos = max(1, int(self.cfg.get("adults", 1)))
         recuerdo = (route.origin, dest, out_date, in_date, adultos)
+        self.incompleta = False
         if recuerdo in self.memoria:
             self.stats["repetidas"] += 1
             self.ultimo_muro = False
-            return [FlightOffer.from_dict(o.to_dict()) for o in self.memoria[recuerdo]]
+            anteriores = self.memoria[recuerdo]
+            self.incompleta = anteriores is None
+            return [FlightOffer.from_dict(o.to_dict()) for o in anteriores or []]
 
         # Y si no lo ha preguntado ESTE proceso, quiza lo pregunto el anterior:
         # el barrido arranca `scan-flights` y despues `watch run`, minutos
@@ -411,6 +451,9 @@ class GoogleFlightsProvider(FlightProvider):
         if guardado is not None:
             self.stats["repetidas"] += 1
             self.ultimo_muro = False
+            if guardado == {"incompleta": True}:
+                self.incompleta = True
+                return []
             ofertas = [FlightOffer.from_dict(d) for d in guardado]
             self.memoria[recuerdo] = ofertas
             return [FlightOffer.from_dict(o.to_dict()) for o in ofertas]
@@ -433,17 +476,9 @@ class GoogleFlightsProvider(FlightProvider):
         if html is None:
             return []
 
-        best_por_aerolinea: dict[str, FlightOffer] = {}
-        etiquetas = [e for e in LABEL_RE.findall(html) if "euros" in e and "Sale de" in e]
-        if not etiquetas:
-            # En algunas rutas Google no pone la etiqueta de accesibilidad con el
-            # precio (visto en MAD-STR: 18 vuelos de SWISS y Lufthansa que se
-            # perdian enteros). El texto de la tarjeta si lo trae siempre.
-            return self._recordar(
-                recuerdo, self._desde_tarjetas(html, route, dest, out_date, in_date, url, nights)
-            )
-
-        for label in etiquetas:
+        vuelos: dict[tuple, FlightOffer] = {}
+        for cruda in LABEL_RE.findall(html):
+            label = " ".join(unescape(cruda).split())
             price_m, time_m = PRICE_RE.search(label), TIME_RE.search(label)
             if not (price_m and time_m):
                 continue
@@ -473,7 +508,7 @@ class GoogleFlightsProvider(FlightProvider):
                              if ARRIVE_RE.search(label) else ""),
                 return_date=in_date.isoformat(),
                 nights=nights,
-                price=round(float(price_m.group(1).replace(".", "")), 2),
+                price=round(float(price_m.group(1).replace(".", "").replace(",", ".")), 2),
                 airline=airline,
                 stops=escalas,
                 adults=adultos,
@@ -482,13 +517,37 @@ class GoogleFlightsProvider(FlightProvider):
                 airline_link_label=etiqueta_aero,
             )
 
-            previa = best_por_aerolinea.get(airline)
+            clave = (airline.casefold(), hora, offer.stops)
+            previa = vuelos.get(clave)
             if previa is None or offer.price < previa.price:
-                best_por_aerolinea[airline] = offer
+                vuelos[clave] = offer
 
-        return self._recordar(
-            recuerdo, sorted(best_por_aerolinea.values(), key=lambda o: o.price)[: self._tope()]
-        )
+        # Algunas tarjetas carecen de etiqueta, incluso en la misma pagina.
+        # Una etiqueta reconocida tiene prioridad sobre el texto visible.
+        horarios = {(o.depart_time, o.price) for o in vuelos.values()}
+        for o in self._desde_tarjetas(html, route, dest, out_date, in_date, url, nights):
+            if o.airline == "Varias" and (o.depart_time, o.price) in horarios:
+                continue
+            vuelos.setdefault((o.airline.casefold(), o.depart_time, o.stops), o)
+
+        # El tope es de compañias. Mantener sus salidas de mañana y tarde
+        # permite aplicar la franja solicitada incluso si no es la mas barata.
+        companias: set[str] = set()
+        ofertas = []
+        for vuelo in sorted(vuelos.values(), key=lambda o: o.price):
+            nombre = vuelo.airline.casefold()
+            if vuelo.price > 0 and (nombre in companias or len(companias) < self._tope()):
+                companias.add(nombre)
+                ofertas.append(vuelo)
+        if not ofertas and not SIN_VUELOS.search(html):
+            # Un HTTP 200 puede ser solo la portada. Recordamos el fallo para
+            # no repetirlo en este barrido, nunca como ruta sin vuelos.
+            self.incompleta = True
+            if len(self.memoria) < _MEMORIA_MAX:
+                self.memoria[recuerdo] = None
+            cache.guardar(_clave(recuerdo), {"incompleta": True})
+            return []
+        return self._recordar(recuerdo, ofertas)
 
     def _recordar(self, recuerdo: tuple, ofertas: list[FlightOffer]) -> list[FlightOffer]:
         """Guarda la respuesta y devuelve copias.

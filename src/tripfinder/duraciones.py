@@ -71,7 +71,7 @@ def aprender_de(ofertas, libreta: Duraciones | None = None) -> int:
     libreta = libreta or duraciones()
     vistos: dict[tuple[str, str], list[int]] = {}
     for o in ofertas:
-        if getattr(o, "stops", 0) or getattr(o, "provider", "") in ("wizzair", "mixto", "escala"):
+        if getattr(o, "stops", 0) != 0 or getattr(o, "provider", "") in ("wizzair", "mixto", "escala"):
             continue
         tramos = (
             (o.origin, o.destination, o.depart_date, o.depart_time, o.arrive_time),
@@ -102,7 +102,7 @@ def completar_llegadas(ofertas, libreta: Duraciones | None = None) -> list:
     libreta = libreta or duraciones()
     tocadas = []
     for o in ofertas:
-        if getattr(o, "stops", 0):
+        if getattr(o, "stops", 0) != 0:
             continue
         cambio = False
         if o.depart_time and not o.arrive_time:

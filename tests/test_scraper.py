@@ -79,6 +79,52 @@ def _ventanas(dest: str, cuantas: int = 12) -> list[tuple[str, date, date]]:
     ]
 
 
+def test_una_portada_con_http_200_no_es_una_ruta_vacia(cuaderno, monkeypatch):
+    descargadas = []
+
+    def portada(*args):
+        descargadas.append(args)
+        return "<html><title>Google Flights</title><body>Buscar vuelos</body></html>"
+
+    monkeypatch.setattr(gf.GoogleFlightsProvider, "_descargar", portada)
+    for reiniciar in [False, False, True]:
+        if reiniciar:
+            gf._MEMORIA.clear()  # otro proceso, misma caché en disco
+        p = gf.GoogleFlightsProvider({"google": {"min_interval_seconds": 0, "tope_incompletas": 3}})
+        p.shortlist = _ventanas("FCO", 9)
+        assert p.search(RUTA) == []
+        assert p.stats["sin_vuelos"] == 0
+        assert p.stats["incompletas"] == p.stats["consultas"] == 3
+        assert cuaderno.barridos("MAD", "FCO") == 0
+        assert len(descargadas) == 3
+
+
+def test_ausencia_de_vuelos_explicita_si_cuenta(cuaderno, monkeypatch):
+    p = gf.GoogleFlightsProvider({"google": {"min_interval_seconds": 0}})
+    monkeypatch.setattr(p, "_descargar", lambda *a: "<main>No se han encontrado vuelos</main>")
+    p.shortlist = _ventanas("FCO", 5)
+    assert p.search(RUTA) == []
+    assert p.stats["incompletas"] == 0 and p.stats["sin_vuelos"] == 2
+    assert cuaderno.barridos("MAD", "FCO") == 1
+    assert not cuaderno.vacia("MAD", "FCO")  # hacen falta dos barridos, no dos peticiones
+
+
+def test_dos_salidas_de_una_compania_no_gastan_el_cupo_de_otra(monkeypatch, cuaderno):
+    def etiqueta(nombre, hora, precio):
+        return (f'<div aria-label="Desde {precio} euros. Vuelo directo de {nombre}. '
+                f'Sale de Madrid a las {hora}. Llega a Roma a las 21:00."></div>')
+
+    html = (etiqueta("Iberia", "09:00", "95") + etiqueta("Iberia", "09:00", "92,50")
+            + etiqueta("Iberia", "18:50", "112") + etiqueta("Vueling", "19:00", "119"))
+    p = gf.GoogleFlightsProvider({"google": {"min_interval_seconds": 0}})
+    monkeypatch.setattr(p, "_descargar", lambda *a: html)
+    monkeypatch.setattr(p, "_tope", lambda: 2)
+    p.shortlist = _ventanas("FCO", 1)
+    assert [(o.airline, o.depart_time, o.price) for o in p.search(RUTA)] == [
+        ("Iberia", "09:00", 92.5), ("Iberia", "18:50", 112), ("Vueling", "19:00", 119),
+    ]
+
+
 # -- no insistir con un destino sin vuelos --------------------------------
 def test_dos_ventanas_en_blanco_bastan_para_dejar_ese_destino(cuaderno):
     """Doce consultas a Tartu daban lo mismo que dos: nada."""

@@ -88,7 +88,10 @@ class Store:
         """La oferta sin los campos vacios. En el tablon entero son cientos, y
         la mitad de cada una son comillas vacias y `false`: la web ya trata un
         campo que falta igual que uno vacio."""
-        return {k: v for k, v in o.to_dict().items() if v not in ("", None, False, [], {})}
+        # La web interpreta la ausencia de stops como vuelo directo. Conservar
+        # el null cuando el calendario no publica las escalas.
+        return {k: v for k, v in o.to_dict().items()
+                if v not in ("", None, False, [], {}) or (k == "stops" and v is None)}
 
     def load_tablon(self, origen: str) -> list[FlightOffer]:
         raw = self._read(f"tablon/{origen.upper()}.json", {"offers": []})

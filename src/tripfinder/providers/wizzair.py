@@ -28,12 +28,13 @@ practicamente nada. Limpiandolas, responden todas.
 from __future__ import annotations
 
 import logging
+import math
 import re
 from datetime import date, timedelta
 
 from .. import duraciones as dur
 from ..config import Route
-from ..models import FlightOffer
+from ..models import FlightOffer, Leg
 from ..util import a_euros, get_text, throttle
 from . import links
 from .base import FlightProvider, register
@@ -72,6 +73,8 @@ def _importe(vuelo: dict) -> float | None:
     Por eso esto devuelve None y no 0: un cero se suma sin protestar; un None
     hay que mirarlo.
     """
+    if not isinstance(vuelo, dict):
+        return None
     precio = vuelo.get("price")
     if not isinstance(precio, dict):
         return None
@@ -79,7 +82,7 @@ def _importe(vuelo: dict) -> float | None:
         importe = float(precio.get("amount") or 0)
     except (TypeError, ValueError):
         return None
-    if importe <= 0:
+    if not math.isfinite(importe) or importe <= 0:
         return None
     # Y EN EUROS. Wizz da el precio en la moneda del pais de salida: la vuelta
     # desde Budapest llegaba en forintos («22790.0») y se sumaba como euros.
@@ -145,7 +148,9 @@ def destinos_desde(origen: str) -> list[str]:
     r = _get("/asset/map?languageCode=en-gb")
     r.raise_for_status()
     datos = r.json()
-    ciudades = datos.get("cities", datos if isinstance(datos, list) else [])
+    ciudades = datos if isinstance(datos, list) else datos.get("cities")
+    if not isinstance(ciudades, list):
+        raise ValueError("Wizz devolvió un mapa sin ciudades")
     for c in ciudades:
         if c.get("iata") == origen:
             # El mapa mezcla codigos de ciudad (LON, MIL, ROM, VEN) con los de
@@ -235,11 +240,45 @@ def _par_de_muestra(idas: dict, vueltas: dict, noches: int, noches_max: int) -> 
 
 @register("wizzair")
 class WizzairProvider(FlightProvider):
+    def __init__(self, search_cfg):
+        super().__init__(search_cfg)
+        self.sueltos: list[Leg] = []
+        self.errores: list[str] = []
+        self.limite_alcanzado = False
+
+    def _parcial(self, origen: str) -> None:
+        msg = f"Wizz Air no pudo consultar todas las fechas desde {origen}."
+        if msg not in self.errores:
+            self.errores.append(msg)
+
+    def _tramos(self, route, destino, idas, vueltas):
+        """También sirven los días en que Wizz solo tiene uno de los dos vuelos."""
+        adultos = max(1, int(self.cfg.get("adults", 1)))
+        nombre, pais = _nombre(destino)
+        for vuelta, tarifas in ((False, idas), (True, vueltas)):
+            a, b = (destino, route.origin) if vuelta else (route.origin, destino)
+            for dia, vuelo in tarifas.items():
+                importe = _importe(vuelo)
+                if not importe:
+                    continue
+                hora = _hora(vuelo)
+                self.sueltos.append(Leg(
+                    provider=self.name, airline="Wizz Air", origin=a, destination=b, date=dia,
+                    time=hora, arrive=dur.llegada(hora, dur.duraciones().de(a, b)),
+                    adults=adultos, price=round(importe * adultos, 2),
+                    origin_name=nombre if vuelta else route.origin_name,
+                    destination_name=route.origin_name if vuelta else nombre,
+                    destination_country="" if vuelta else pais,
+                    deep_link=links.wizzair(a, b, dia, "", adultos),
+                ))
+
     def search(self, route: Route) -> list[FlightOffer]:
+        self.sueltos = []
         try:
             posibles = destinos_desde(route.origin)
         except Exception as exc:  # noqa: BLE001 - si Wizz cambia algo, el resto sigue
             log.warning("Wizz: no se pudo leer el mapa de rutas (%s)", exc)
+            self._parcial(route.origin)
             return []
 
         pedidos = route.dest_list
@@ -253,10 +292,14 @@ class WizzairProvider(FlightProvider):
         hoy = date.today()
 
         ofertas: list[FlightOffer] = []
+        if 0 < max_dest < len(destinos):
+            inicio = (hoy.toordinal() * max_dest) % len(destinos)
+            destinos = destinos[inicio:] + destinos[:inicio]
         for destino in destinos[:max_dest]:
             try:
                 ofertas += self._ruta(route, destino, hoy, dias, noches)
             except Exception as exc:  # noqa: BLE001
+                self._parcial(route.origin)
                 log.debug("Wizz %s-%s: %s", route.origin, destino, exc)
         log.info("Wizz %s: %d tarifas", route.origin, len(ofertas))
         dur.guardar()
@@ -273,11 +316,17 @@ class WizzairProvider(FlightProvider):
             hasta_d = min(desde_d + timedelta(days=29), hoy + timedelta(days=dias))
             if desde_d > hasta_d:
                 break
-            i_idas, i_vueltas = self._ventana(route, destino, desde_d.isoformat(), hasta_d.isoformat())
+            try:
+                i_idas, i_vueltas = self._ventana(route, destino, desde_d.isoformat(), hasta_d.isoformat())
+            except Exception as exc:  # noqa: BLE001 - conservar los demás meses
+                self._parcial(route.origin)
+                log.debug("Wizz %s-%s %s: %s", route.origin, destino, desde_d, exc)
+                continue
             idas.update(i_idas)
             vueltas.update(i_vueltas)
 
         self._aprender_duraciones(route.origin, destino, idas, vueltas, noches)
+        self._tramos(route, destino, idas, vueltas)
         return self._casar(route, destino, idas, vueltas, noches)
 
     # -- lo que tarda cada vuelo ------------------------------------------
@@ -348,6 +397,9 @@ class WizzairProvider(FlightProvider):
         guardado = _cache.get(clave)
         if guardado is not None:
             return guardado  # type: ignore[return-value]
+        if self.limite_alcanzado:
+            self._parcial(route.origin)
+            return {}, {}
 
         cuerpo = {
             "flightList": [
@@ -373,22 +425,39 @@ class WizzairProvider(FlightProvider):
             if r.status_code == 200:
                 datos = r.json()
                 break
+            if r.status_code in (403, 429):
+                self.limite_alcanzado = True
+                break
             # 400 = InvalidProtocol, que casi siempre es la cookie envenenada de
             # la peticion anterior. Se descarta la sesion y se vuelve a probar.
             log.debug("Wizz %s-%s %s..%s -> %s (intento %d)",
                       route.origin, destino, desde, hasta, r.status_code, intento + 1)
             _cache.pop("s", None)
 
-        if datos is None:
-            _cache[clave] = ({}, {})
+        if not isinstance(datos, dict) or not any(
+            isinstance(datos.get(k), list) for k in ("outboundFlights", "returnFlights")
+        ):
+            self._parcial(route.origin)
             return {}, {}
 
         # Solo los dias con un importe de verdad: ver `_importe`. Un dia sin
         # tarifa no es un dia barato, es un dia en el que no se puede volar.
-        salida = (
-            {f["departureDate"][:10]: f for f in datos.get("outboundFlights", []) if _importe(f)},
-            {f["departureDate"][:10]: f for f in datos.get("returnFlights", []) if _importe(f)},
-        )
+        def validos(vuelos):
+            dias = {}
+            for f in vuelos if isinstance(vuelos, list) else []:
+                precio = _importe(f)
+                if not precio:
+                    continue
+                try:
+                    dia = date.fromisoformat(f["departureDate"][:10]).isoformat()
+                except (KeyError, ValueError, TypeError):
+                    self._parcial(route.origin)
+                    continue
+                if desde <= dia <= hasta and (dia not in dias or precio < _importe(dias[dia])):
+                    dias[dia] = f
+            return dias
+
+        salida = (validos(datos.get("outboundFlights")), validos(datos.get("returnFlights")))
         _cache[clave] = salida
         return salida
 
@@ -402,12 +471,14 @@ class WizzairProvider(FlightProvider):
         no se barre el calendario entero. Una consulta cubre todo un mes, asi
         que varios findes del mismo mes salen de la misma peticion.
         """
+        self.sueltos = []
         if not pares:
             return []
         try:
             posibles = set(destinos_desde(route.origin))
         except Exception as exc:  # noqa: BLE001
             log.warning("Wizz: sin mapa de rutas (%s)", exc)
+            self._parcial(route.origin)
             return []
         objetivo = [d for d in destinos if d in posibles] if destinos else sorted(posibles)
         if not objetivo:
@@ -425,12 +496,18 @@ class WizzairProvider(FlightProvider):
                 try:
                     i, v = self._ventana(route, destino, primero.isoformat(), ultimo.isoformat())
                 except Exception as exc:  # noqa: BLE001
+                    self._parcial(route.origin)
                     log.debug("Wizz %s %s-%s: %s", destino, anio, mes, exc)
                     continue
                 dias_ida.update(i)
                 dias_vuelta.update(v)
             self._aprender_duraciones(route.origin, destino, dias_ida, dias_vuelta,
                                       int(self.cfg.get("nights_min", 2)))
+            salidas = {d.isoformat() for d, _ in pares}
+            regresos = {r.isoformat() for _, r in pares}
+            self._tramos(route, destino,
+                         {d: v for d, v in dias_ida.items() if d in salidas},
+                         {d: v for d, v in dias_vuelta.items() if d in regresos})
             for salida, regreso in pares:
                 ida = dias_ida.get(salida.isoformat())
                 vuelta = dias_vuelta.get(regreso.isoformat())
@@ -494,7 +571,7 @@ class WizzairProvider(FlightProvider):
         )
 
     def _casar(self, route: Route, destino: str, idas: dict, vueltas: dict, noches: int) -> list[FlightOffer]:
-        """Cada dia de ida, con el primer dia de vuelta que cierre la escapada.
+        """Cada salida con la mejor vuelta de las duraciones permitidas.
 
         La oferta la monta `_oferta`, que es el unico sitio donde se suma un
         precio de Wizz. Antes esto llevaba su propia copia de esa suma, y una
@@ -509,6 +586,7 @@ class WizzairProvider(FlightProvider):
             salida = date.fromisoformat(iso)
             # Solo se cierran viajes de la duracion buscada; ademas se prioriza
             # el dia de salida configurado para la escapada.
+            opciones = []
             for n in range(noches, int(self.cfg.get("nights_max", 4)) + 1):
                 regreso = (salida + timedelta(days=n)).isoformat()
                 vuelta = vueltas.get(regreso)
@@ -517,8 +595,15 @@ class WizzairProvider(FlightProvider):
                 oferta = self._oferta(route, destino, iso, regreso, ida, vuelta, n)
                 if oferta is None:
                     continue
-                ofertas.append(oferta)
-                break  # con la primera duracion que cuadre basta
+                opciones.append(oferta)
+            if opciones:
+                # El viernes interesa conservar el domingo. El resto de la
+                # semana no hay razón para perder una vuelta posterior más barata.
+                domingo = int(weekend.get("inbound_weekday", 6))
+                ofertas.append(min(opciones, key=lambda o: (
+                    salida.weekday() == dia_ida and date.fromisoformat(o.return_date).weekday() != domingo,
+                    o.price,
+                )))
         # Solo lo mas barato, y priorizando los findes. POR MES y no del total:
         # con un tope de doce para toda la ventana se quedaban los doce viajes
         # mas baratos, que casi siempre caian en los primeros meses, y lo de

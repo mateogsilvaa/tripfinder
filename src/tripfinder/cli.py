@@ -74,10 +74,10 @@ def _shortlist(
     # Vueling, easyJet, Volotea, TAP...) es preguntar por lo que las low cost
     # de siempre no vuelan.
     cuota = float(google_cfg.get("contraste", 0.25))
-    vistos: dict[tuple, FlightOffer] = {}
+    vistos: dict[str, FlightOffer] = {}
     for o in sorted(found, key=lambda x: (not x.weekend, -x.score)):
         if o.return_date:
-            vistos.setdefault((o.destination, o.depart_date, o.return_date), o)
+            vistos.setdefault(o.destination, o)
     for o in list(vistos.values())[: int(consultas * cuota)]:
         pairs.append((o.destination, date.fromisoformat(o.depart_date), date.fromisoformat(o.return_date)))
         names[o.destination] = (
@@ -108,10 +108,12 @@ def _shortlist(
     # Google es la unica via, y es donde salen las otras aerolineas.
     cubiertos = {o.destination for o in found}
     semilla = random.Random(date.today().toordinal())
-    resto = [d for d in universo if d not in declarados]
-    semilla.shuffle(resto)
-    resto.sort(key=lambda d: d in cubiertos)
-    candidatos = declarados + resto
+    # Ya hay mas destinos declarados que consultas libres. Si van siempre
+    # delante, el final de la lista y el resto del mapa nunca reciben turno.
+    candidatos = list(dict.fromkeys([*declarados, *universo]))
+    candidatos = [d for d in candidatos if d != origen]
+    semilla.shuffle(candidatos)
+    candidatos.sort(key=lambda d: d in cubiertos)
 
     # Por rondas: en cada una, cada destino con UN finde, y destinos seguidos
     # con findes distintos. Asi el presupuesto cubre muchos destinos repartidos
@@ -122,7 +124,7 @@ def _shortlist(
         for i, dest in enumerate(candidatos):
             if len(pairs) >= limit:
                 return pairs[:limit], names
-            out_date, in_date = findes[(i + desfase + ronda * 7) % len(findes)]
+            out_date, in_date = findes[(i + desfase + ronda) % len(findes)]
             if (dest, out_date, in_date) not in ya:
                 pairs.append((dest, out_date, in_date))
                 ya.add((dest, out_date, in_date))
@@ -140,48 +142,72 @@ def _next_weekends(out_day: int, in_day: int, weeks: int) -> list[tuple[date, da
     ]
 
 
+def _alternativa(o: FlightOffer) -> dict[str, Any]:
+    """Datos necesarios para comparar y abrir otra tarifa sin cambiar el id del viaje."""
+    datos = {
+        "provider": o.provider,
+        "airline": o.airline,
+        "airline_back": o.airline_back,
+        "price": o.price,
+        "price_per_person": o.price_per_person,
+        "price_out": o.price_out,
+        "price_back": o.price_back,
+        "adults": o.adults,
+        "deep_link": o.airline_link or o.deep_link,
+        "deep_link_back": o.deep_link_back,
+        "depart_time": o.depart_time,
+        "arrive_time": o.arrive_time,
+        "return_date": o.return_date,
+        "return_time": o.return_time,
+        "return_arrive_time": o.return_arrive_time,
+        "stops": o.stops,
+        "weekend": o.weekend,
+        "found_at": o.found_at,
+    }
+    return {k: v for k, v in datos.items() if v != ""}
+
+
 def _dedupe(offers: list[FlightOffer]) -> list[FlightOffer]:
-    """Misma ruta y fecha: se queda la mejor.
+    """Un id publico por salida. Las demas opciones sobreviven al publicar el tablon."""
+    from dataclasses import replace
 
-    "Mejor" = la que encaja con la escapada de finde y, a igualdad, la mas barata.
-    Sin esa preferencia, un vuelo de las 06:00 del mismo dia tumbaria al de la tarde
-    solo por ser dos euros mas barato.
-    """
-    def rank(o: FlightOffer) -> tuple[bool, float]:
-        return (not o.weekend, o.price)
+    def clave(a: dict) -> tuple:
+        return (a.get("airline", "").casefold(), a.get("airline_back", "").casefold(),
+                a.get("return_date"), a.get("depart_time"), a.get("arrive_time"),
+                a.get("return_time"), a.get("return_arrive_time"), a.get("stops"))
 
-    # La clave ignora el provider a proposito: si Google encuentra el mismo
-    # viaje mas barato con Iberia, esa gana a la tarifa de Ryanair.
-    grupos: dict[str, list[FlightOffer]] = {}
+    grupos: dict[tuple, list[FlightOffer]] = {}
     for o in offers:
-        grupos.setdefault(f"{o.route_key}-{o.depart_date}", []).append(o)
+        grupos.setdefault((o.route_key, o.depart_date, o.adults, o.currency), []).append(o)
 
     ganadoras: list[FlightOffer] = []
     for candidatas in grupos.values():
-        candidatas.sort(key=rank)
+        candidatas.sort(key=lambda o: (not o.weekend, o.price))
         mejor = candidatas[0]
-        # Las demas companias del mismo viaje se guardan como alternativa en vez
-        # de tirarse: "Ryanair 80 €, tambien Vueling 92 € sin equipaje aparte".
-        otras: dict[str, FlightOffer] = {}
-        for c in candidatas[1:]:
-            if c.airline and c.airline != mejor.airline:
-                otras.setdefault(c.airline, c)
-        # Se guarda la hora porque una alternativa puede ser MAS barata que la
-        # ganadora y quedar segunda por salir de madrugada: sin el horario
-        # delante, eso parece un error del programa.
-        mejor.alternatives = [
-            {
-                "airline": c.airline,
-                "price": c.price,
-                "price_per_person": c.price_per_person,
-                "adults": c.adults,
-                "deep_link": c.airline_link or c.deep_link,
-                "depart_time": c.depart_time,
-                "weekend": c.weekend,
-            }
-            for c in sorted(otras.values(), key=lambda x: x.price)[:3]
-        ]
-        ganadoras.append(mejor)
+        # El scan agrupa una vez al puntuar y otra tras añadir escalas. Antes
+        # la segunda pasada vaciaba las alternativas de la primera y al
+        # modificar la ganadora se alteraba tambien la lista de avisos.
+        opciones: dict[tuple, dict] = {}
+        for o in candidatas:
+            # Una escala propia lleva cuatro billetes. Sin sus instrucciones
+            # no se puede presentar como otra tarifa de ida y vuelta.
+            if o.via or o.hidden_city:
+                continue
+            for a in [*o.alternatives, _alternativa(o)]:
+                if not a.get("airline") or not a.get("price"):
+                    continue
+                k = clave(a)
+                if k not in opciones or a["price"] < opciones[k]["price"]:
+                    opciones[k] = a
+        opciones.pop(clave(_alternativa(mejor)), None)
+        # Una por compañia antes de repetir compañia con otra hora o regreso.
+        vistas = {(mejor.airline.casefold(), mejor.airline_back.casefold())}
+        otras, horarios = [], []
+        for a in sorted(opciones.values(), key=lambda a: a["price"]):
+            nombre = (a["airline"].casefold(), a.get("airline_back", "").casefold())
+            (horarios if nombre in vistas else otras).append(a)
+            vistas.add(nombre)
+        ganadoras.append(replace(mejor, alternatives=(otras + horarios)[:8]))
     return ganadoras
 
 
@@ -355,7 +381,7 @@ def cmd_scan_origenes(args: argparse.Namespace) -> int:
         "wizz_months": int(conf.get("wizz_meses", 2)),
         "weekend": {**cfg.weekend, "max_weeks": int(conf.get("findes", 16))},
     }
-    nombres_proveedores = [p for p in cfg.providers if p in ("ryanair", "wizzair")]
+    nombres_proveedores = [p for p in cfg.providers if p in ("ryanair", "wizzair", "calendarios")]
     providers = build_providers(nombres_proveedores, busqueda)
     base = cfg.routes[0]
     history = store.load_history()
@@ -370,15 +396,20 @@ def cmd_scan_origenes(args: argparse.Namespace) -> int:
             baseline_price_weekend=base.baseline_price_weekend,
         )
         encontradas: list[FlightOffer] = []
+        sueltos = []
         for p in providers:
             try:
                 encontradas += p.search(ruta)
+                sueltos.extend(getattr(p, "sueltos", []))
             except Exception as exc:  # noqa: BLE001
                 log.warning("%s desde %s: %s", p.name, origen, exc)
-        from .mixtos import mezclar
+        from .mixtos import completar_ryanair, mezclar
 
+        if "ryanair" in nombres_proveedores:
+            sueltos += completar_ryanair(encontradas, sueltos, origen, busqueda)
         encontradas += mezclar(
-            encontradas, int(cfg.search.get("nights_min", 2)), int(cfg.search.get("nights_max", 4))
+            encontradas, int(cfg.search.get("nights_min", 2)), int(cfg.search.get("nights_max", 4)),
+            sueltos=sueltos, origen=origen,
         )
         from . import duraciones as dur
 
@@ -421,13 +452,19 @@ def cmd_scan_flights(args: argparse.Namespace) -> int:
     deals: list[FlightOffer] = []
     errors: list[str] = []
     mudos: dict[str, int] = {}  # proveedores que no han devuelto ni una tarifa
+    sueltos = []
+    calendarios = next((p for p in providers if p.name == "calendarios"), None)
+    completos = {r.origin for r in cfg.routes if not r.dest_list}
 
     for route in cfg.routes:
         for provider in providers:
             if provider.name == "google_flights":
                 continue  # se ejecuta despues, con la lista corta ya construida
+            if provider is calendarios and route.dest_list and route.origin in completos:
+                continue  # el calendario de «cualquier destino» ya incluye estas rutas
             try:
                 results = provider.search(route)
+                sueltos.extend(getattr(provider, "sueltos", []))
             except Exception as exc:  # noqa: BLE001 - un provider caido no tumba el scan
                 msg = f"{provider.name} / {route.origin}: {exc}"
                 log.warning("Fallo %s", msg)
@@ -447,15 +484,19 @@ def cmd_scan_flights(args: argparse.Namespace) -> int:
                 if is_deal(offer, route, min_score, weekend_mode):
                     deals.append(offer)
 
-    # Ida con una compañia y vuelta con otra, con las mitades que ya han
-    # traido Ryanair y Wizz: no cuesta ni una consulta mas.
-    from .mixtos import mezclar
+    from .mixtos import completar_ryanair, mezclar
 
     rutas_por_origen = {r.origin: r for r in cfg.routes}
-    for offer in mezclar(found, int(cfg.search.get("nights_min", 2)), int(cfg.search.get("nights_max", 4))):
+    origen = cfg.routes[0].origin
+    if "ryanair" in cfg.providers:
+        sueltos += completar_ryanair(found, sueltos, origen, cfg.search)
+    for offer in mezclar(found, int(cfg.search.get("nights_min", 2)), int(cfg.search.get("nights_max", 4)),
+                          sueltos=sueltos, origen=origen):
         route = rutas_por_origen.get(offer.origin, cfg.routes[0])
         score_offer(offer, history, route, weekend_cfg)
         found.append(offer)
+        if is_deal(offer, route, min_score, weekend_mode):
+            deals.append(offer)
 
     # Google Flights va al final: contrasta con el resto de aerolineas los
     # destinos y fechas que ya han salido, en vez de buscar a ciegas.
@@ -496,7 +537,16 @@ def cmd_scan_flights(args: argparse.Namespace) -> int:
             for dest in lh["destinations"]:
                 pares.append((dest, salida, salida + timedelta(days=noches)))
                 nombres[dest] = cfg.city_names.get(dest) or _nombre_mundial(dest)
-        google.shortlist = pares[: int(lh.get("max_queries", 16))]
+        # Mover los destinos y los meses a ritmos distintos. Si los dos
+        # avanzan con el mismo índice, algunas ciudades repiten siempre mes.
+        ancho = len(lh["destinations"])
+        desfase = date.today().toordinal()
+        meses = len(pares) // ancho
+        google.shortlist = [
+            pares[((i + desfase // ancho) % meses) * ancho + (i + desfase) % ancho]
+            for i in range(min(len(pares), int(lh.get("max_queries", 16))))
+        ]
+        google.limite = len(google.shortlist)
         google.names.update(nombres)
         ruta_lh = Route(
             origin=cfg.routes[0].origin,
@@ -592,6 +642,12 @@ def cmd_scan_flights(args: argparse.Namespace) -> int:
     from collections import Counter as _Cuenta
 
     fuentes: dict[str, Any] = {"tarifas": dict(_Cuenta(o.provider for o in found))}
+    for proveedor in providers:
+        errors.extend(getattr(proveedor, "errores", ()))
+    if calendarios is not None:
+        fuentes["calendarios"] = dict(calendarios.stats)
+    if google is not None and (google.stats.get("incompletas") or google.stats.get("errores")):
+        errors.append("Google Flights no pudo leer todas las tarifas. La cobertura es parcial.")
     # Los que estaban encendidos y no han puesto nada, con su nombre. Sin esta
     # linea, un proveedor roto y un proveedor sin suerte son indistinguibles.
     callados = sorted(n for n in mudos if not any(o.provider == n for o in found))
@@ -1042,14 +1098,14 @@ def _trip_summary(
 ) -> dict:
     """Lo que de verdad cuesta el finde: vuelos de todos + una cama para todos.
 
-    El precio del vuelo es por persona y el del alojamiento para el grupo entero.
+    El precio del vuelo puede ser de una persona o de todo el grupo.
     Sumarlos sin tener eso en cuenta es el error clasico, y es justo el numero
     que nadie te da: cuanto sale la escapada completa por cabeza.
     """
     con_precio = [s.price_total for s in stays if s.price_total]
     if not (offer and con_precio):
         return {}
-    vuelos = offer.price * party
+    vuelos = offer.price if party == offer.adults else offer.price * party / max(1, offer.adults)
     cama = min(con_precio)
     total = vuelos + cama
     return {

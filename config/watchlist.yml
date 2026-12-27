@@ -35,6 +35,7 @@ notify:
 providers:
   - ryanair          # sin API key
   - wizzair          # su propia API, descubriendo la version en cada ejecucion
+  - calendarios      # TAP, AEGEAN, airBaltic y Royal Air Maroc, fechas y precios orientativos
   - google_flights   # sin API key: contrasta el resto de aerolineas
   - amadeus          # se desactiva solo si no hay AMADEUS_CLIENT_ID/SECRET
 
@@ -87,10 +88,16 @@ search:
   # Cuantos viajes de cada destino se quedan por mes (los mas baratos, findes
   # primero). Antes eran doce para toda la ventana, y se los comian los
   # primeros meses.
-  wizz_per_month: 4
+  wizz_per_month: 8
   # Ryanair barre mes a mes: cada consulta trae el mejor viaje de cada destino
   # en ese tramo. Con una sola ventana de 300 dias salia uno por destino.
   ryanair_window_days: 31
+  # También sin franja horaria durante los próximos ocho fines de semana.
+  # Se mantienen las búsquedas de tarde para no perder la opción de salir al terminar de trabajar.
+  ryanair_flexible_weekends: 8
+  # Meses de rutas compartidas a comprobar en ambos sentidos por barrido.
+  # Cada ruta y mes necesita como máximo dos consultas al calendario de Ryanair.
+  meses_mixtos: 6
 
   google:
     # Cada consulta descarga ~2,5 MB de la pagina de Google: pocas y espaciadas.
@@ -119,6 +126,7 @@ search:
     # hay vuelo desde Madrid a ninguno de los cuatro. Con dos sondas se sabe
     # igual y se gastan 8.
     sondas_vacias: 2
+    tope_incompletas: 6
     # Muros seguidos antes de dejar a Google en paz. Cuando capa no lo dice:
     # sirve una pagina de 4 kB y calla, y seguir preguntando solo alarga el
     # castigo y se come las consultas de las busquedas que vienen detras.

@@ -8,6 +8,7 @@ que es exactamente el caso de uso de "sorprendeme con un chollo".
 from __future__ import annotations
 
 import logging
+import math
 from datetime import date, timedelta
 
 from ..config import Route
@@ -51,13 +52,31 @@ def precios_por_dia(
         except Exception as exc:  # noqa: BLE001 - sin calendario, se sigue con el dia exacto
             log.debug("Ryanair calendario %s-%s %s: %s", origen, destino, mes, exc)
             continue
-        tarifas = ((datos or {}).get("outbound") or {}).get("fares") or []
+        vuelos = datos.get("outbound") if isinstance(datos, dict) else None
+        tarifas = vuelos.get("fares") if isinstance(vuelos, dict) else None
+        if not isinstance(tarifas, list):
+            continue
         for t in tarifas:
+            if not isinstance(t, dict):
+                continue
             dia = str(t.get("day") or "")[:10]
-            precio = (t.get("price") or {}).get("value")
-            if not dia or not precio or t.get("unavailable") or t.get("soldOut"):
+            precio = t.get("price") or {}
+            if not isinstance(precio, dict) or precio.get("currencyCode", "EUR") != "EUR":
+                continue
+            precio = precio.get("value")
+            if type(precio) not in (int, float) or not math.isfinite(precio) or precio < .01:
+                continue
+            if t.get("unavailable") or t.get("soldOut"):
                 continue
             if not (desde.isoformat() <= dia <= hasta.isoformat()):
+                continue
+            try:
+                date.fromisoformat(dia)
+            except ValueError:
+                continue
+            if t.get("departureDate") and str(t["departureDate"])[:10] != dia:
+                continue
+            if dia in salida and salida[dia]["price"] <= precio:
                 continue
             salida[dia] = {
                 "price": round(float(precio), 2),
@@ -88,6 +107,15 @@ def _weekdays_ahead(weekday: int, days_ahead: int, limit: int) -> list[date]:
 
 @register("ryanair")
 class RyanairProvider(FlightProvider):
+    def __init__(self, search_cfg):
+        super().__init__(search_cfg)
+        self.errores: list[str] = []
+
+    def _parcial(self, origen: str) -> None:
+        aviso = f"Ryanair desde {origen}: faltan tarifas de algunas fechas."
+        if aviso not in self.errores:
+            self.errores.append(aviso)
+
     def search(self, route: Route) -> list[FlightOffer]:
         weekend = self.cfg.get("weekend", {}) or {}
         mode = str(weekend.get("mode", "prefer"))
@@ -148,6 +176,7 @@ class RyanairProvider(FlightProvider):
             try:
                 offers += self._paginate(params, route, int(self.cfg.get("max_results_per_route", 100)))
             except Exception as exc:  # noqa: BLE001 - un mes fallido no tumba el resto
+                self._parcial(route.origin)
                 log.warning("Ryanair %s %s..%s: %s", route.origin, inicio, fin, exc)
             inicio = fin + timedelta(days=1)
         return offers
@@ -170,7 +199,7 @@ class RyanairProvider(FlightProvider):
                 "inboundDepartureDateFrom": in_date.isoformat(),
                 "inboundDepartureDateTo": in_date.isoformat(),
                 "durationFrom": nights,
-                "durationTo": nights,
+                "durationTo": nights + 1,  # aterrizar pasada medianoche no cambia el domingo de salida
                 "outboundDepartureTimeFrom": weekend.get("outbound_after", "15:00"),
                 "outboundDepartureTimeTo": weekend.get("outbound_before", "22:00"),
                 "inboundDepartureTimeFrom": weekend.get("inbound_after", "15:00"),
@@ -178,7 +207,16 @@ class RyanairProvider(FlightProvider):
             }
             try:
                 offers += self._paginate(params, route, PAGE_SIZE)
+                # Mantener la salida de tarde y permitir descubrir rutas
+                # que solo vuelan por la mañana, sin relajar el modo «only».
+                libres = int(self.cfg.get("ryanair_flexible_weekends", 0))
+                if weekend.get("mode") == "prefer" and libres > 0 and (
+                    out_date - date.today()
+                ).days <= libres * 7:
+                    sin_horas = {k: v for k, v in params.items() if "DepartureTime" not in k}
+                    offers += self._paginate(sin_horas, route, PAGE_SIZE)
             except Exception as exc:  # noqa: BLE001 - un finde fallido no tumba el resto
+                self._parcial(route.origin)
                 log.warning("Ryanair finde %s: %s", out_date, exc)
         log.info("Ryanair %s: %d tarifas de finde", route.origin, len(offers))
         return offers
@@ -279,17 +317,33 @@ class RyanairProvider(FlightProvider):
         interval = float(self.cfg.get("min_interval_seconds", 2))
         offers: list[FlightOffer] = []
         for offset in range(0, max(max_results, PAGE_SIZE), PAGE_SIZE):
-            data = get_json(
-                API,
-                params={**params, "offset": offset},
-                throttle_key="ryanair",
-                min_interval=interval,
-            )
-            fares = data.get("fares", []) if isinstance(data, dict) else []
+            try:
+                data = get_json(
+                    API,
+                    params={**params, "offset": offset},
+                    throttle_key="ryanair",
+                    min_interval=interval,
+                )
+                if not isinstance(data, dict) or not isinstance(data.get("fares"), list):
+                    raise ValueError("Ryanair devolvió una respuesta sin lista de tarifas")
+            except Exception as exc:
+                # Si se corta la conexión, conservar las páginas ya leídas.
+                if not offers:
+                    raise
+                self._parcial(route.origin)
+                log.warning("Ryanair %s, página %d: %s", route.origin, offset // PAGE_SIZE + 1, exc)
+                break
+            fares = data["fares"]
             adultos = max(1, int(self.cfg.get("adults", 1)))
             for fare in fares:
-                offer = self._parse(fare, route, currency, adultos)
-                if offer is not None:
+                try:
+                    offer = self._parse(fare, route, currency, adultos)
+                except (AttributeError, TypeError, ValueError, KeyError) as exc:
+                    # Una tarifa truncada no debe borrar el resto del mes.
+                    self._parcial(route.origin)
+                    log.warning("Ryanair %s: tarifa incompleta (%s)", route.origin, exc)
+                    continue
+                if offer is not None and offer.return_date:
                     offers.append(offer)
             if len(fares) < PAGE_SIZE:  # ultima pagina
                 break
@@ -303,6 +357,13 @@ class RyanairProvider(FlightProvider):
         dep = out.get("departureAirport") or {}
         if not arr.get("iataCode") or not out.get("departureDate"):
             return None
+        # Los enlaces de compra se construyen invirtiendo la ruta de ida.
+        # Rechazar parejas que requieran cambiar de aeropuerto por cuenta propia.
+        if (dep.get("iataCode", route.origin) != route.origin
+                or arr["iataCode"] == route.origin
+                or (back.get("departureAirport") or {}).get("iataCode", arr["iataCode"]) != arr["iataCode"]
+                or (back.get("arrivalAirport") or {}).get("iataCode", route.origin) != route.origin):
+            return None
 
         # El total de ida y vuelta lo da Ryanair en `summary`. Cuando no viene,
         # se suma a mano — y entonces hacen falta LAS DOS MITADES: con un
@@ -313,9 +374,18 @@ class RyanairProvider(FlightProvider):
         price = summary_price.get("value")
         ida = (out.get("price") or {}).get("value")
         vuelta = (back.get("price") or {}).get("value")
+        # Si las dos mitades están en monedas distintas, no sumarlas ni
+        # combinarlas. El total confirmado en la moneda pedida sí puede valer.
+        if summary_price.get("currencyCode", currency) != currency:
+            return None
+        for tramo in (out, back):
+            if (tramo.get("price") or {}).get("currencyCode", currency) != currency:
+                ida = vuelta = None
+        if not all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in (ida, vuelta)):
+            ida = vuelta = None
         if price is None:
             price = ida + vuelta if ida and vuelta else None
-        if not price:
+        if type(price) not in (int, float) or not math.isfinite(price) or price <= 0:
             return None
 
         depart_raw = out["departureDate"]
@@ -325,9 +395,11 @@ class RyanairProvider(FlightProvider):
         ret = back_raw[:10] or None
         return_time = back_raw[11:16]
         return_arrive_time = (back.get("arrivalDate") or "")[11:16]
-        nights = (fare.get("summary") or {}).get("tripDurationDays")
-        if nights is None and ret:
-            nights = (date.fromisoformat(ret) - date.fromisoformat(depart)).days
+        # La duracion de Ryanair incluye a veces la madrugada de llegada a
+        # casa. El hotel se deja el dia en que DESPEGA la vuelta.
+        nights = (date.fromisoformat(ret) - date.fromisoformat(depart)).days if ret else None
+        if nights is not None and nights < 0:
+            return None
 
         link = links.ryanair(
             dep.get("iataCode", route.origin), arr["iataCode"], depart, ret or "", adultos
