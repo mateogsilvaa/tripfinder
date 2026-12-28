@@ -117,7 +117,10 @@ function soltarHero() {
 
 export async function init() {
   let payload;
-  ORIGEN = existe("#offers") ? leerDesde() : "MAD";
+  // El origen del enlace solo vale para esta visita. No cambiar el favorito.
+  const vuelo = new URLSearchParams(location.search).get("offer");
+  const origenEnlace = /^[a-z_]+-([A-Z]{3})-[A-Z]{3}-[0-9]{8}$/.exec(vuelo)?.[1];
+  ORIGEN = existe("#offers") ? origenEnlace || leerDesde() : "MAD";
   try {
     // Otra ciudad de salida: su tablón entero va directamente.
     const otro = ORIGEN !== "MAD" ? await tablonDe(ORIGEN) : null;
@@ -182,11 +185,11 @@ export async function init() {
       }
     }
     await cargarRegiones();
-    pintarZonas();
   } catch {
     $("#cont").parentElement.hidden = true;
   }
 
+  pintarZonas();
   montarPaises();
 
   $(".controls").hidden = false;
@@ -217,10 +220,9 @@ export async function init() {
   }
   render();
 
-  const target = new URLSearchParams(location.search).get("offer");
-  if (target) {
-    ensureVisible(target);
-    if (!pintarCompartido(target)) focusOffer(target);
+  if (vuelo) {
+    ensureVisible(vuelo);
+    if (!pintarCompartido(vuelo)) focusOffer(vuelo);
   }
   montarDesde();
   completarTablon();
@@ -308,7 +310,12 @@ async function completarTablon() {
   const fila = abierta && document.getElementById(abierta);
   if (fila) toggleRow(fila);
   const target = new URLSearchParams(location.search).get("offer");
-  if (target && OFFERS.some((o) => o.id === target)) ensureVisible(target);
+  if (target && OFFERS.some((o) => o.id === target)) {
+    // Si la tarifa actual llega en la segunda carga, sustituye a la del enlace.
+    if (!ya.has(target)) document.getElementById("compartido")?.remove();
+    ensureVisible(target);
+    if (!ya.has(target)) focusOffer(target);
+  }
 }
 
 /* El selector «desde»: solo si hay tablón de más de una ciudad. */
@@ -594,17 +601,21 @@ export function enFranja(hora, franja) {
   return a < b ? h >= a && h < b : h >= a || h < b;
 }
 
+// La aerolínea escribe «Montréal» y el viajero puede buscar «Montreal».
+const sinTildes = (texto) => texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
 function currentList() {
   const franja = existe("#hora") ? $("#hora").value : "";
-  const q = $("#q").value.trim().toLowerCase();
+  const q = sinTildes($("#q").value.trim());
   const max = Number($("#price").value);
   const sort = $("#sort").value;
 
   const soloFindes = $("#onlyWeekend").checked;
   const continente = $("#cont").value;
-  // Europa y el largo radio no compiten en la misma lista: un vuelo a Bangkok
-  // nunca puntuara como un finde a Bergamo, asi que van en secciones aparte.
-  const lejos = $("#cont").value === "__lejos__";
+  // La portada separa el largo radio. Al buscar un destino, país o zona,
+  // también entran los viajes largos que encajan con esa selección.
+  const lejos = continente === "__lejos__";
+  const conDestino = !!(continente || q || paisesElegidos().size);
   const list = OFFERS.filter(
     (o) =>
       o.price <= max &&
@@ -616,10 +627,10 @@ function currentList() {
           (continente.startsWith("r:")
             ? (REGIONES[o.destination] || []).includes(continente.slice(2))
             : CONTINENTES[o.destination] === continente)) &&
-      (lejos || !o.long_haul) &&
+      (conDestino || !o.long_haul) &&
       (!paisesElegidos().size || paisesElegidos().has(isoDe(o.destination_country))) &&
       (!q ||
-        `${o.destination_name} ${o.destination} ${o.destination_country}`.toLowerCase().includes(q))
+        sinTildes(`${o.destination_name || ""} ${o.destination} ${o.destination_country || ""}`).includes(q))
   );
 
   const by = {
@@ -1120,6 +1131,14 @@ function ensureVisible(id) {
   if (document.getElementById(`offer-${id}`)) return;
   const o = OFFERS.find((x) => x.id === id);
   if (!o) return;
+  if (o.long_haul) {
+    // El filtro por país se conserva en disco para la próxima visita.
+    const paises = paisesElegidos();
+    if (paises.size && !paises.has(isoDe(o.destination_country))) paises.clear();
+    $("#cont").value = "__lejos__";
+    $("#cont").dispatchEvent(new Event("input", { bubbles: true }));
+    if (document.getElementById(`offer-${id}`)) return;
+  }
   // Puede estar más allá de las doce primeras: se despliega el resto.
   ampliado = true;
   if (o.price > Number($("#price").value)) $("#price").value = $("#price").max;
