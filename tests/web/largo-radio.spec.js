@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const { camasMias } = require("./camas-mias.js");
 
 const montreal = {
   id: "calendarios-MAD-YUL-20990201", provider: "calendarios", airline: "Air Canada",
@@ -38,7 +39,29 @@ test("el enlace de largo radio abre el vuelo aunque haya otro origen y país gua
   await expect(page.locator("#cont")).toHaveValue("__lejos__");
   await expect(page.locator("#mundoBtn")).toHaveText("Otros continentes");
   await expect(page.locator(`${ficha} a[href*="aircanada.com"]`)).toHaveAttribute("href", montreal.deep_link);
+  await expect(page.locator("#panel")).toBeHidden();
+  await page.locator(`${ficha} a[href*="aircanada.com"]`).click({ trial: true });
   expect(await page.evaluate(() => [localStorage.tf_desde, localStorage.tf_paises])).toEqual(["BCN", '["IT"]']);
+});
+
+test("el mismo enlace conserva el acceso al alojamiento si ya se pidió", async ({ page }) => {
+  await camasMias(page, "", [montreal.id]);
+  await tablon(page);
+  await page.goto(`/index.html?offer=${montreal.id}`, { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#panel")).toBeVisible();
+  await expect(page.locator("#panelTitle")).toContainText("Montréal");
+});
+
+test("cuando no es el vuelo destacado, el enlace despliega su billete", async ({ page }) => {
+  await tablon(page);
+  const otro = { ...montreal, id: "calendarios-MAD-YYZ-20990201", destination: "YYZ",
+                 destination_name: "Toronto", score: 90 };
+  await page.route("**/data/offers.json*", (r) =>
+    r.fulfill({ json: { offers: [cerca, otro, montreal], count: 3, generated_at: "2099-01-15" } })
+  );
+  await page.goto(`/index.html?offer=${montreal.id}`, { waitUntil: "domcontentloaded" });
+  await expect(page.locator(`#offers ${ficha} a.det-ver`)).toHaveAttribute("href", montreal.deep_link);
+  await expect(page.locator("#panel")).toBeHidden();
 });
 
 test("el vuelo del enlace también se encuentra si llega en el tablón completo", async ({ page }) => {
@@ -46,6 +69,7 @@ test("el vuelo del enlace también se encuentra si llega en el tablón completo"
   await page.goto(`/index.html?offer=${montreal.id}`, { waitUntil: "domcontentloaded" });
   await expect(page.locator(ficha)).toBeVisible();
   await expect(page.locator("#cont")).toHaveValue("__lejos__");
+  await expect(page.locator("#panel")).toBeHidden();
 });
 
 test("al llegar el precio actual sustituye al antiguo del enlace compartido", async ({ page }) => {

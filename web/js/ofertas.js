@@ -1122,6 +1122,12 @@ function focusOffer(id) {
   if (!el) return;
   el.classList.add("target");
   el.scrollIntoView({ block: "center", behavior: "smooth" });
+  // El enlace de largo radio debe dejar el billete a la vista. Solo abrir
+  // alojamiento si el viajero ya lo había pedido para este vuelo.
+  if (OFFERS.some((o) => o.id === id && o.long_haul) && !conCama(id)) {
+    if (el.matches(".brow:not(.open)")) toggleRow(el);
+    return;
+  }
   openStays(id);
 }
 
