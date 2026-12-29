@@ -1,5 +1,5 @@
 {
-  "generado": "2026-12-27",
+  "generado": "2026-12-29",
   "rutas": {
     "MAD-AAL": {
       "barridos": 2,
@@ -208,10 +208,6 @@
     "MAD-PMI": {
       "barridos": 2,
       "ultima": "2026-12-24"
-    },
-    "MAD-PSA": {
-      "barridos": 2,
-      "ultima": "2026-12-22"
     },
     "MAD-RKE": {
       "barridos": 2,
