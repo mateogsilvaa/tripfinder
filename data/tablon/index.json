@@ -3,79 +3,79 @@
     {
       "iata": "MAD",
       "nombre": "Madrid",
-      "count": 3271,
+      "count": 3236,
       "destinos": 70,
-      "generated_at": "2026-12-28"
+      "generated_at": "2026-12-29"
     },
     {
       "iata": "ALC",
       "nombre": "Alicante",
-      "count": 518,
-      "destinos": 31,
-      "generated_at": "2026-12-27"
+      "count": 551,
+      "destinos": 33,
+      "generated_at": "2026-12-29"
     },
     {
       "iata": "BCN",
       "nombre": "Barcelona",
-      "count": 411,
+      "count": 404,
       "destinos": 27,
       "generated_at": "2026-12-27"
     },
     {
       "iata": "BIO",
       "nombre": "Bilbao",
-      "count": 175,
+      "count": 167,
       "destinos": 17,
       "generated_at": "2026-12-27"
     },
     {
       "iata": "LPA",
       "nombre": "Gran Canaria",
-      "count": 180,
+      "count": 179,
       "destinos": 21,
       "generated_at": "2026-12-27"
     },
     {
       "iata": "AGP",
       "nombre": "Málaga",
-      "count": 560,
-      "destinos": 32,
-      "generated_at": "2026-12-27"
+      "count": 660,
+      "destinos": 38,
+      "generated_at": "2026-12-29"
     },
     {
       "iata": "PMI",
       "nombre": "Palma",
-      "count": 269,
+      "count": 267,
       "destinos": 23,
       "generated_at": "2026-12-28"
     },
     {
       "iata": "SCQ",
       "nombre": "Santiago",
-      "count": 265,
+      "count": 261,
       "destinos": 18,
       "generated_at": "2026-12-28"
     },
     {
       "iata": "SVQ",
       "nombre": "Sevilla",
-      "count": 447,
+      "count": 440,
       "destinos": 30,
       "generated_at": "2026-12-27"
     },
     {
       "iata": "TFS",
       "nombre": "Tenerife Sur",
-      "count": 470,
+      "count": 467,
       "destinos": 26,
       "generated_at": "2026-12-28"
     },
     {
       "iata": "VLC",
       "nombre": "Valencia",
-      "count": 326,
-      "destinos": 27,
-      "generated_at": "2026-12-26"
+      "count": 486,
+      "destinos": 31,
+      "generated_at": "2026-12-29"
     }
   ]
 }
