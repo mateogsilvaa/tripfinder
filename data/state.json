@@ -1027,6 +1027,30 @@
     "wizzair-MAD-KTW-20270416": {
       "price": 64.38,
       "date": "2026-12-30"
+    },
+    "wizzair-MAD-SOF-20270312": {
+      "price": 62.76,
+      "date": "2026-12-30"
+    },
+    "mixto-MAD-SOF-20270226": {
+      "price": 76.78,
+      "date": "2026-12-30"
+    },
+    "mixto-MAD-MXP-20270117": {
+      "price": 34.98,
+      "date": "2026-12-30"
+    },
+    "mixto-MAD-TIA-20270119": {
+      "price": 41.52,
+      "date": "2026-12-30"
+    },
+    "wizzair-MAD-LTN-20270119": {
+      "price": 41.66,
+      "date": "2026-12-30"
+    },
+    "wizzair-MAD-LTN-20270213": {
+      "price": 41.66,
+      "date": "2026-12-30"
     }
   },
   "digest": {
