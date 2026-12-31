@@ -3,77 +3,77 @@
     {
       "iata": "MAD",
       "nombre": "Madrid",
-      "count": 3265,
-      "destinos": 71,
-      "generated_at": "2026-12-30"
+      "count": 3144,
+      "destinos": 70,
+      "generated_at": "2026-12-31"
     },
     {
       "iata": "ALC",
       "nombre": "Alicante",
-      "count": 512,
+      "count": 506,
       "destinos": 32,
       "generated_at": "2026-12-30"
     },
     {
       "iata": "BCN",
       "nombre": "Barcelona",
-      "count": 1144,
+      "count": 1130,
       "destinos": 43,
       "generated_at": "2026-12-30"
     },
     {
       "iata": "BIO",
       "nombre": "Bilbao",
-      "count": 278,
-      "destinos": 19,
+      "count": 270,
+      "destinos": 18,
       "generated_at": "2026-12-30"
     },
     {
       "iata": "LPA",
       "nombre": "Gran Canaria",
-      "count": 271,
+      "count": 270,
       "destinos": 23,
       "generated_at": "2026-12-30"
     },
     {
       "iata": "AGP",
       "nombre": "Málaga",
-      "count": 584,
-      "destinos": 37,
+      "count": 576,
+      "destinos": 36,
       "generated_at": "2026-12-30"
     },
     {
       "iata": "PMI",
       "nombre": "Palma",
-      "count": 264,
+      "count": 267,
       "destinos": 23,
-      "generated_at": "2026-12-29"
+      "generated_at": "2026-12-31"
     },
     {
       "iata": "SCQ",
       "nombre": "Santiago",
-      "count": 261,
+      "count": 256,
       "destinos": 18,
-      "generated_at": "2026-12-29"
+      "generated_at": "2026-12-31"
     },
     {
       "iata": "SVQ",
       "nombre": "Sevilla",
-      "count": 464,
-      "destinos": 30,
-      "generated_at": "2026-12-29"
+      "count": 480,
+      "destinos": 29,
+      "generated_at": "2026-12-31"
     },
     {
       "iata": "TFS",
       "nombre": "Tenerife Sur",
-      "count": 502,
+      "count": 496,
       "destinos": 26,
       "generated_at": "2026-12-30"
     },
     {
       "iata": "VLC",
       "nombre": "Valencia",
-      "count": 482,
+      "count": 476,
       "destinos": 31,
       "generated_at": "2026-12-29"
     }
