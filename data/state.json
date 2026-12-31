@@ -1075,6 +1075,30 @@
     "wizzair-MAD-PSA-20270404": {
       "price": 42.62,
       "date": "2026-12-31"
+    },
+    "wizzair-MAD-LTN-20270127": {
+      "price": 41.66,
+      "date": "2026-12-31"
+    },
+    "wizzair-MAD-LTN-20270214": {
+      "price": 41.66,
+      "date": "2026-12-31"
+    },
+    "wizzair-MAD-VCE-20270404": {
+      "price": 42.92,
+      "date": "2026-12-31"
+    },
+    "wizzair-MAD-LTN-20270414": {
+      "price": 43.58,
+      "date": "2026-12-31"
+    },
+    "wizzair-MAD-PSA-20270331": {
+      "price": 45.36,
+      "date": "2026-12-31"
+    },
+    "wizzair-MAD-PSA-20270401": {
+      "price": 45.36,
+      "date": "2026-12-31"
     }
   },
   "digest": {
