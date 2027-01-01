@@ -3,16 +3,16 @@
     {
       "iata": "MAD",
       "nombre": "Madrid",
-      "count": 3307,
+      "count": 3262,
       "destinos": 68,
       "generated_at": "2027-01-01"
     },
     {
       "iata": "ALC",
       "nombre": "Alicante",
-      "count": 529,
-      "destinos": 31,
-      "generated_at": "2026-12-31"
+      "count": 524,
+      "destinos": 32,
+      "generated_at": "2027-01-01"
     },
     {
       "iata": "BCN",
@@ -38,9 +38,9 @@
     {
       "iata": "AGP",
       "nombre": "Málaga",
-      "count": 652,
-      "destinos": 36,
-      "generated_at": "2026-12-31"
+      "count": 557,
+      "destinos": 35,
+      "generated_at": "2027-01-01"
     },
     {
       "iata": "PMI",
@@ -66,9 +66,9 @@
     {
       "iata": "TFS",
       "nombre": "Tenerife Sur",
-      "count": 480,
+      "count": 472,
       "destinos": 26,
-      "generated_at": "2026-12-30"
+      "generated_at": "2027-01-01"
     },
     {
       "iata": "VLC",
