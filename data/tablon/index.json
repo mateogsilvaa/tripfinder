@@ -3,77 +3,77 @@
     {
       "iata": "MAD",
       "nombre": "Madrid",
-      "count": 3113,
-      "destinos": 69,
-      "generated_at": "2026-12-31"
+      "count": 3307,
+      "destinos": 68,
+      "generated_at": "2027-01-01"
     },
     {
       "iata": "ALC",
       "nombre": "Alicante",
-      "count": 548,
+      "count": 529,
       "destinos": 31,
       "generated_at": "2026-12-31"
     },
     {
       "iata": "BCN",
       "nombre": "Barcelona",
-      "count": 1130,
-      "destinos": 43,
-      "generated_at": "2026-12-30"
+      "count": 1126,
+      "destinos": 44,
+      "generated_at": "2027-01-01"
     },
     {
       "iata": "BIO",
       "nombre": "Bilbao",
-      "count": 270,
-      "destinos": 18,
-      "generated_at": "2026-12-30"
+      "count": 272,
+      "destinos": 21,
+      "generated_at": "2027-01-01"
     },
     {
       "iata": "LPA",
       "nombre": "Gran Canaria",
-      "count": 270,
+      "count": 274,
       "destinos": 23,
-      "generated_at": "2026-12-30"
+      "generated_at": "2027-01-01"
     },
     {
       "iata": "AGP",
       "nombre": "Málaga",
-      "count": 674,
+      "count": 652,
       "destinos": 36,
       "generated_at": "2026-12-31"
     },
     {
       "iata": "PMI",
       "nombre": "Palma",
-      "count": 267,
+      "count": 260,
       "destinos": 23,
       "generated_at": "2026-12-31"
     },
     {
       "iata": "SCQ",
       "nombre": "Santiago",
-      "count": 256,
+      "count": 248,
       "destinos": 18,
       "generated_at": "2026-12-31"
     },
     {
       "iata": "SVQ",
       "nombre": "Sevilla",
-      "count": 480,
+      "count": 463,
       "destinos": 29,
       "generated_at": "2026-12-31"
     },
     {
       "iata": "TFS",
       "nombre": "Tenerife Sur",
-      "count": 496,
+      "count": 480,
       "destinos": 26,
       "generated_at": "2026-12-30"
     },
     {
       "iata": "VLC",
       "nombre": "Valencia",
-      "count": 464,
+      "count": 453,
       "destinos": 31,
       "generated_at": "2026-12-31"
     }
