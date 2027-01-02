@@ -1,0 +1,37 @@
+{
+  "slug": "mad-todos-22-dias46-70-fb5daef-12m-libre-1p-sexzcfjudzd9pn8kxmagdebo1yi2",
+  "label": "Donde sea · vie → dom · 12 meses · hasta 70 € · 1 pers. · sin España, Portugal +9",
+  "request": {
+    "destination": "",
+    "label": "Donde sea · vie → dom · 12 meses · hasta 70 € · 1 pers. · sin España, Portugal +9",
+    "max_price": 70.0,
+    "nights_min": 2,
+    "nights_max": 2,
+    "months": 12,
+    "weekend_only": false,
+    "adults": 1,
+    "origin": "MAD",
+    "depart": "",
+    "return_date": "",
+    "desde": "",
+    "hasta": "",
+    "dias": "4-6",
+    "horas": "",
+    "solo": "",
+    "sin": "ABZACEAGAAGPAHOAHUAJAALCAOIAURAVNBCNBDSBEBBEMBERBESBFSBGCBGYBHDBHXBIABIOBIQBJZBLQBODBOHBOJBREBRIBRRBRSBVABVEBWKBZOBZRCAGCALCATCCFCDGCDTCFECFRCGNCIACIYCLYCMFCMNCRVCTACUFCWLDBVDCMDIJDLEDNDDNRDOLDRSDTMDUSEASEBAEDIEGCEMAEOIERFERHESUETZEXTFAOFCNFCOFDHFEZFKBFLRFLWFMMFMOFNCFNIFOGFRAFRLFSCFUEGLAGNBGOAGROGRWGRXGWTHAJHAMHDFHHNHORHUYIBZILDILYINVKOIKSFLBALBCLBGLCGLCYLDELDYLEILEJLENLEULGWLHRLIGLILLINLISLJULMELMPLPALPLLRHLRTLSILTNLYSMADMAHMANMBXMHGMLNMMEMPLMRSMUCMXPNAPNCENCLNCYNDRNQYNRNNTENUENWIODBOLBOPOORYOSIOUDOVDOZGOZZPADPDLPDVPEGPGFPIKPISPIXPMFPMIPMOPNAPNLPRMPSAPSRPUFPUYPXOQSRRAKRBARDZREGREURJKRLGRMIRMURNSSCNSCQSDRSENSJZSLMSMASNRSOFSOUSPCSPUSTNSTRSUFSVQSXBSYYTERTFNTFSTIATLNTLSTNGTPSTRETRNTRSTSFTTATTUTUFUARVARVBSVCEVDEVGOVILVITVLCVLLVRLVRNVSEWICXCRXRYZADZAGZAZ",
+    "owner": "sExZcFJudzd9pn8KxMagDeBO1Yi2",
+    "owner_name": "mateo",
+    "slug": "mad-todos-22-dias46-70-fb5daef-12m-libre-1p-sexzcfjudzd9pn8kxmagdebo1yi2"
+  },
+  "generated_at": "2027-01-01",
+  "errors": [
+    "Wizz Air no pudo consultar todas las fechas desde MAD.",
+    "Iberia MAD-AMS: calendario no disponible",
+    "Iberia ha limitado las consultas.",
+    "Google Flights ha limitado las consultas. Puede faltar alguna tarifa."
+  ],
+  "count": 0,
+  "owner": "sExZcFJudzd9pn8KxMagDeBO1Yi2",
+  "owner_name": "mateo",
+  "offers": []
+}
